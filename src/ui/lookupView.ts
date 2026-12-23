@@ -20,8 +20,14 @@ export const loadingView = (code: string): View => ({
   element: h('main', {}, header('Wird gesucht', back), h('p', { role: 'status' }, `Nummer ${code} bei Open Food Facts …`)),
 })
 
-export function failureView(code: string, result: Failure, actions: { retry(): void; photo(): void; manual(): void }): View {
+export function failureView(code: string, result: Failure, actions: { retry(): void; photo(): void; manual(): void; /** Only if the product is stored already. */ saved?: () => void }): View {
   const [title, text] = failureText(result)
+  if (actions.saved) {
+    return { element: h('main', {}, header(result.status === 'offline' ? 'Keine Verbindung' : 'Nicht neu geladen', back),
+      h('p', {}, `${result.status === 'offline' ? '' : `${text} `}Die gespeicherten Werte sind unverändert.`),
+      h('div', { className: 'stack' }, h('button', { type: 'button', className: 'primary', onclick: actions.saved }, 'Gespeichertes Produkt öffnen'),
+        h('button', { type: 'button', onclick: actions.retry }, 'Noch einmal versuchen'))) }
+  }
   return {
     element: h('main', {}, header(title, back), h('p', {}, text), h('p', { className: 'muted' }, `Nummer: ${code}`),
       h('div', { className: 'stack' },

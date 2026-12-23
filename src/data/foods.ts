@@ -1,5 +1,5 @@
 import type { Nutrients } from '../core/nutrition'
-import { normalise, search } from '../core/search'
+import { search, spellings } from '../core/search'
 import { perPortion, type Unit } from '../core/totals'
 import { db, type FoodPrefs, type Portion, type Product, type Recipe } from './db'
 
@@ -27,7 +27,7 @@ export const fromRecipe = (recipe: Recipe): Food => ({
   key: `recipe:${recipe.id}`, name: recipe.name, brand: '', unit: 'portion', per: perPortion(recipe.ingredients, recipe.portions), portions: [], kind: 'recipe',
 })
 
-interface Indexed { food: Food; text: string }
+interface Indexed { food: Food; names: string[] }
 let bls: Promise<Indexed[]> | null = null
 
 /** The built-in food table (BLS 4.0) is loaded once, on first use. */
@@ -35,7 +35,7 @@ function loadBls(): Promise<Indexed[]> {
   bls ??= (async () => {
     const response = await fetch(new URL('./bls.json', document.baseURI))
     if (!response.ok) throw new Error(`bls.json: ${response.status}`)
-    return ((await response.json()) as BlsRow[]).map((row) => ({ food: fromBls(row), text: normalise(row[1]) }))
+    return ((await response.json()) as BlsRow[]).map((row) => ({ food: fromBls(row), names: spellings(row[1]) }))
   })()
   bls.catch(() => { bls = null })
   return bls
@@ -60,11 +60,11 @@ export interface SearchResult { own: Food[]; bls: Food[]; /** The built-in table
 
 export async function searchFoods(query: string, withRecipes: boolean): Promise<SearchResult> {
   const own = (await ownFoods()).filter((food) => withRecipes || food.kind !== 'recipe')
-    .map((food) => ({ food, text: normalise(`${food.name} ${food.brand}`) }))
+    .map((food) => ({ food, names: spellings(`${food.name} ${food.brand}`) }))
   let table: Indexed[] = []
   let failed = false
   try { table = await loadBls() } catch { failed = true }
-  const find = (items: Indexed[], limit: number) => search(items, (item) => item.text, query, limit).map((item) => item.food)
+  const find = (items: Indexed[], limit: number) => search(items, (item) => item.names, query, limit).map((item) => item.food)
   return { own: find(own, 20), bls: find(table, 60), failed }
 }
 

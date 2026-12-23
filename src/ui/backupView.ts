@@ -2,12 +2,14 @@ import { backupFileName, BackupError, createBackup, markBackup, parseBackup, res
 import { getSetting } from '../data/db'
 import { button, confirmButton, h } from './dom'
 import { header } from './labels'
-import { back, type View } from './router'
+import { back, refresh, type View } from './router'
 
 const count = (backup: Backup) => {
   const { entries, products, recipes, fasts, weights } = backup.data
   return `Tagebucheinträge: ${entries.length}, Lebensmittel: ${products.length}, Rezepte: ${recipes.length}, Fastenzeiten: ${fasts.length}, Gewichte: ${weights.length}`
 }
+
+let restored = ''
 
 export async function backupView(): Promise<View> {
   const last = await getSetting<number | null>('lastBackup', null)
@@ -30,16 +32,20 @@ export async function backupView(): Promise<View> {
       await navigator.share({ files: [file] })
       await done('Sicherung geteilt.')
     } catch (error) {
-      if ((error as Error).name !== 'AbortError') status.textContent = 'Teilen ging nicht. Versuche „Als Datei speichern“.'
+      if ((error as Error).name !== 'AbortError') download()
     }
   }
-  const canShare = typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
+  // Chrome on Android reports that it can share JSON files, but then refuses them.
+  const canShare = !/Android/.test(navigator.userAgent) && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
 
-  const preview = h('div', { 'aria-live': 'polite' })
+  const preview = h('div', { 'aria-live': 'polite' }, restored && h('p', { className: 'notice' }, restored))
+  restored = ''
   const restore = async (loaded: Backup, mode: 'merge' | 'replace') => {
     try {
       await restoreBackup(loaded, mode)
-      preview.replaceChildren(h('p', { className: 'notice' }, mode === 'merge' ? 'Die Sicherung wurde hinzugefügt.' : 'Der Stand der Sicherung wurde hergestellt.'))
+      restored = mode === 'merge' ? 'Die Sicherung wurde hinzugefügt.' : 'Der Stand der Sicherung wurde hergestellt.'
+      // Also rebuilds the export file, which is out of date now.
+      refresh()
     } catch (error) {
       preview.replaceChildren(h('p', { className: 'error' }, `Der Import ist fehlgeschlagen, es wurde nichts geändert. ${String((error as Error).message)}`))
     }
@@ -59,7 +65,7 @@ export async function backupView(): Promise<View> {
       preview.replaceChildren(h('p', { className: 'error' }, error instanceof BackupError ? error.message : 'Die Datei ließ sich nicht lesen.'))
     }
   }
-  const picker = h('input', { type: 'file', accept: '.json,application/json', className: 'visually-hidden', onchange: () => {
+  const picker = h('input', { type: 'file', className: 'visually-hidden', onchange: () => {
     const chosen = picker.files?.[0]
     picker.value = ''
     if (chosen) void load(chosen)

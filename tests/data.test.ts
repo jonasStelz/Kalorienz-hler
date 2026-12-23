@@ -82,6 +82,29 @@ describe('data', () => {
     expect((await db.fasts.toArray()).filter((fast) => fast.end === null).map((fast) => fast.id)).toEqual(['f3'])
   })
 
+  it('does not reopen a fast that has ended since the backup', async () => {
+    const backup = parseBackup(JSON.stringify(await createBackup()))
+    await db.fasts.update('f2', { end: 2e12 + 1e7 })
+    await restoreBackup(backup, 'merge')
+    expect((await db.fasts.get('f2'))!.end).toBe(2e12 + 1e7)
+  })
+
+  it('accepts everything the views can store', async () => {
+    const big = { kcal: 10_000, fat: 1000, carbs: 1000, sugar: 1000, protein: 1000, salt: 1000 }
+    await db.products.put({ ...product, code: 'own:x', name: 'n'.repeat(9000), nutrients: big, portions: [{ label: '', amount: 5000 }], alcohol: null })
+    // 100 kg of an ingredient in 0.1 portions, 100 portions eaten
+    await db.recipes.put({ id: 'huge', name: 'x', portions: 0.1, ingredients: Array.from({ length: 1001 }, () => ({ key: 'own:x', name: 'x', unit: 'g' as const, amount: 100_000, per: big })), updatedAt: 1 })
+    await db.entries.put({ ...entry('huge', '2026-12-23'), unit: 'portion' as never, amount: 100, per: { ...big, kcal: 1e11 } })
+    await db.steps.put({ date: '2026-12-22', count: 0 })
+    await db.activities.put({ id: 'z', date: '2026-12-22', name: 'x', minutes: 0, kcal: 0 })
+    await changePrefs('own:x', { portions: [{ label: 'Stück', amount: 0.5 }] })
+    await setSetting('profile', { sex: 'f', birthYear: 1990, heightCm: 170, weightKg: 60, pal: 1.4, weeklyKg: -0.5, fatPercent: 30, carbsPercent: 50, proteinPercent: 20 })
+    await setSetting('fasting', { fastHours: 72, eatHours: 0.5 })
+    await setSetting('lastBackup', Date.now())
+    const before = await createBackup()
+    expect(parseBackup(JSON.stringify(before)).data).toEqual(before.data)
+  })
+
   it('replaces everything', async () => {
     const backup = parseBackup(JSON.stringify(await createBackup()))
     await db.entries.add(entry('new', '2026-12-25'))

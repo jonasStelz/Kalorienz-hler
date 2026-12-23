@@ -71,7 +71,11 @@ export function mapProduct(raw: Record<string, unknown>): OnlineProduct {
   const notes: string[] = []
   // "_100g" holds the value per 100 g or, for liquids, per 100 ml. Values for the
   // prepared product ("_prepared_100g") are a different thing and are not used.
-  const per100 = (id: string) => num(source[`${id}_100g`])
+  // Impossible numbers are typing errors in the source and count as unknown.
+  const per100 = (id: string) => {
+    const value = num(source[`${id}_100g`])
+    return value !== null && value >= 0 && value <= 100_000 ? value : null
+  }
 
   const nutrients = emptyNutrients()
   nutrients.kcal = per100('energy-kcal')
@@ -107,7 +111,7 @@ export function mapProduct(raw: Record<string, unknown>): OnlineProduct {
     basis,
     nutrients,
     // Always in % vol, whatever the field name suggests.
-    alcohol: alcohol !== null && alcohol >= 0 && alcohol <= 100 ? alcohol : null,
+    alcohol: alcohol !== null && alcohol <= 100 ? alcohol : null,
     fiber: per100('fiber'),
     portions: findPortions(raw, basis),
     notes,

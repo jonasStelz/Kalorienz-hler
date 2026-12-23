@@ -41,7 +41,7 @@ export async function statsView(): Promise<View> {
     return { element: h('main', {}, header('Auswertung'), ...controls,
       data.entries.length === 0 ? h('p', { className: 'muted' }, `${dayTitle(day)} ist nichts gegessen eingetragen.`) : h('section', { className: 'card' },
         totalsTable('Gegessen', data.totals),
-        energy > 0 && h('p', {}, `Energie aus Kohlenhydraten ${formatNumber((carbs.value * 400) / energy, 0)} %, Eiweiß ${formatNumber((protein.value * 400) / energy, 0)} %, Fett ${formatNumber((fat.value * 900) / energy, 0)} %.`),
+        energy > 0 && !carbs.partial && !protein.partial && !fat.partial && h('p', {}, `Energie aus Kohlenhydraten ${formatNumber((carbs.value * 400) / energy, 0)} %, Eiweiß ${formatNumber((protein.value * 400) / energy, 0)} %, Fett ${formatNumber((fat.value * 900) / energy, 0)} %.`),
         h('ul', {}, ...data.entries.map((entry) => h('li', {}, `${MEAL_LABELS[entry.meal]}: ${entry.name}, ${formatAmount(entry.amount, entry.unit)}`)))),
       facts.some(([, value]) => value) && h('section', { className: 'card' }, h('dl', {}, ...facts.flatMap(([key, value]) => (value ? [h('dt', {}, key), h('dd', {}, value)] : []))))) }
   }
@@ -49,6 +49,8 @@ export async function statsView(): Promise<View> {
   const { points, daily } = series(measure, period, day, days, fasts, toDay)
   const recorded = daily.filter((point) => point.value !== null)
   const values = recorded.map((point) => point.value!)
+  // Lower bounds would give a wrong range.
+  const exact = recorded.filter((point) => !point.partial).map((point) => point.value!)
   const partial = recorded.some((point) => point.partial) ? 'mind. ' : ''
   const goal = goalFor(measure, goals)
   const picker = h('select', { id: 'measure', onchange: () => { measure = picker.value as Measure; refresh() } },
@@ -61,7 +63,7 @@ export async function statsView(): Promise<View> {
       h('div', { className: 'tiles' },
         h('div', {}, h('span', {}, 'Durchschnitt pro Tag'), h('strong', {}, partial + format(mean(values)!))),
         change === null
-          ? h('div', {}, h('span', {}, 'Spanne'), h('strong', {}, `${formatNumber(Math.min(...values), digits)} bis ${format(Math.max(...values))}`))
+          ? h('div', {}, h('span', {}, 'Spanne'), h('strong', {}, exact.length === 0 ? 'unbekannt' : `${formatNumber(Math.min(...exact), digits)} bis ${format(Math.max(...exact))}`))
           : h('div', {}, h('span', {}, 'Veränderung'), h('strong', {}, `${change > 0 ? '+' : change < 0 ? '−' : ''}${format(Math.abs(change))}`))),
       chart(points, { kind: measure === 'weight' ? 'line' : 'columns', goal, format, name: `${label}, ${periodTitle(period, day)}` }),
       h('p', { className: 'muted' }, `Aus ${values.length} ${values.length === 1 ? 'Tag' : 'Tagen'} mit Einträgen. Tage ohne Eintrag zählen nicht als 0.${period === 'year' ? ' Gezeigt ist der Schnitt je Monat.' : ''}${partial ? ' Helle Säulen sind Mindestwerte, weil Angaben fehlen.' : ''}`),

@@ -48,6 +48,10 @@ function readCells(text: string, key: Nutrient): Cell[] {
   // Percentages are reference intakes, not amounts.
   const cleaned = text.replace(/\d+(?:[.,]\d+)?\s?%/g, ' ')
   for (const match of cleaned.matchAll(/(\d+(?:[.,]\d+)?)(\s?m?g\b)?(\s9g?(?![\d.,]))?/g)) {
+    if (/m/.test(match[2] ?? '')) {
+      cells.push({ value: Number(match[1]!.replace(',', '.')) / 1000, alternative: null, corrected: true })
+      continue
+    }
     const digits = match[1]!.replace(',', '.')
     const decimals = digits.split('.')[1]?.length ?? 0
     const shorter = Number(digits.slice(0, -1))
@@ -74,7 +78,7 @@ function readEnergy(lines: string[], column: number, expected: number | null): {
     if (!/k\s?[ck]a[l1I|]|\bk\s?[jJ]\b/i.test(line) && !nearLabel) return
     if (index > start && LABELS.some(([, pattern]) => pattern.test(line))) return
     // A thousands separator would otherwise split "2.252 kJ" into a decimal.
-    const text = line.replace(/\b(\d)[.\s](\d{3})(?=\s*k\s?j)/gi, '$1$2').replace(/\d+\s?%/g, ' ').replace(/100\s?(g|ml)\b/gi, ' ')
+    const text = line.replace(/\b(\d)\s(\d{3})(?=\s*k\s?j)/gi, '$1$2').replace(/\b(\d)\.(\d{3})\b/g, '$1$2').replace(/(\d)\.(?=\d)/g, '$1,').replace(/\d+\s?%/g, ' ').replace(/100\s?(g|ml)\b/gi, ' ')
     for (const m of text.matchAll(/(\d+(?:,\d+)?)/g)) numbers.push(Number(m[1]!.replace(',', '.')))
     for (const m of text.matchAll(/(\d+(?:,\d+)?)\s*k\s?[ck]a[l1I|]/gi)) kcal.push(Number(m[1]!.replace(',', '.')))
     for (const m of text.matchAll(/(\d+(?:,\d+)?)\s*k\s?j/gi)) kj.push(Number(m[1]!.replace(',', '.')))

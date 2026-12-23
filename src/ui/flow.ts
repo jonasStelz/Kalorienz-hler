@@ -3,6 +3,7 @@ import { db, log, newId, type Product } from '../data/db'
 import { changePrefs, fromProduct, getFood } from '../data/foods'
 import { lookUpProduct } from '../data/openFoodFacts'
 import type { LabelReading } from '../ocr/parseLabel'
+import { addView } from './addView'
 import { h } from './dom'
 import { editView, type Draft } from './editView'
 import { foodView } from './foodView'
@@ -17,7 +18,7 @@ const blank = (code: string): Product => ({
   code, name: '', brand: '', basis: 'g', nutrients: emptyNutrients(), source: 'manual', edited: false, notes: [], savedAt: Date.now(),
 })
 
-export const openScanner = (target: Target) => open(() => scanView((hit) => replace(() => showCode(hit.key, target))))
+export const openScanner = (target: Target) => open(() => scanView((hit) => replace(() => showCode(hit.key, target)), () => replace(() => addView(target))))
 export const openCode = (code: string, target: Target) => open(() => showCode(code, target))
 
 /** Opens any food by key: product, own food, built-in food or recipe. */
@@ -57,13 +58,15 @@ function onlineView(code: string, target: Target): View {
       if (!left) replace(() => showCode(code, target))
       return
     }
-    const product = (await db.products.get(code)) ?? blank(code)
+    const saved = await db.products.get(code)
+    const product = saved ?? blank(code)
     let savedByHand = false
     const onSaved = () => { savedByHand = true; back() }
     replace(() => (savedByHand ? showCode(code, target) : failureView(code, result, {
       retry: () => replace(() => onlineView(code, target)),
       photo: () => openLabel(product, onSaved),
       manual: () => open(() => editView(product, onSaved)),
+      saved: saved && (() => replace(() => showCode(code, target))),
     })))
   })()
   return { ...loadingView(code), leave: () => { left = true } }

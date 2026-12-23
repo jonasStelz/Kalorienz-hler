@@ -62,9 +62,9 @@ export function choice<T extends string>(label: string, options: [T, string][], 
 }
 
 /** Opens a native picker. With capture, phones go straight to the rear camera. */
-export function pickImage(capture: boolean, onFile: (file: File) => void): HTMLInputElement {
+export function pickImage(capture: boolean, onFile: (file: File) => void, onCancel?: () => void): HTMLInputElement {
   return h('input', {
-    type: 'file', accept: 'image/*', className: 'visually-hidden', capture: capture ? 'environment' : undefined,
+    type: 'file', accept: 'image/*', className: 'visually-hidden', capture: capture ? 'environment' : undefined, oncancel: onCancel,
     onchange: (event: Event) => {
       const input = event.target as HTMLInputElement
       const file = input.files?.[0]

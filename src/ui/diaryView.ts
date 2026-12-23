@@ -9,7 +9,7 @@ import { entryView } from './entryView'
 import { openScanner } from './flow'
 import { goalsView } from './goalsView'
 import { formatAmount, formatNutrient, formatTotal, MEAL_LABELS, totalsTable } from './labels'
-import { depth, open, refresh, type View } from './router'
+import { depth, onNewDay, open, refresh, type View } from './router'
 import { mealByTime } from './target'
 
 // null follows the calendar, so the diary shows the new day after midnight.
@@ -80,28 +80,30 @@ export async function diaryView(): Promise<View> {
     } }, ownWater, h('button', { type: 'submit' }, 'Hinzufügen')),
     data.water.length > 0 && button(`Letzte Menge entfernen (${formatNumber(data.water.at(-1)!.ml, 0)} ml)`, () => void db.water.delete(data.water.at(-1)!.id).then(refresh), 'quiet'))
 
-  const weight = numberInput('weight', data.weight?.kg, { placeholder: lastWeight ? formatNumber(lastWeight.kg, 1) : '', onchange: async () => {
-    const kg = readNumber(weight, 20, 400)
-    if (kg === undefined) return
-    await (kg === null ? db.weights.delete(day) : db.weights.put({ date: day, kg }))
-  } })
-  const steps = numberInput('steps', data.steps?.count, { inputMode: 'numeric', onchange: async () => {
-    const count = readNumber(steps, 0, 200_000)
-    if (count === undefined) return
-    await (count === null ? db.steps.delete(day) : db.steps.put({ date: day, count: Math.round(count) }))
-  } })
+  // Valid input is stored at once, so closing the app in the middle loses nothing.
+  const bodyError = h('p', { className: 'error', role: 'alert' })
+  const bodyField = (id: string, value: number | undefined, [min, max]: [number, number], store: (value: number | null) => unknown, props = {}) => {
+    const input = numberInput(id, value, { ...props,
+      oninput: () => { const next = readNumber(input, min, max); input.removeAttribute('aria-invalid'); if (next !== undefined) store(next) },
+      onchange: () => { bodyError.textContent = readNumber(input, min, max) === undefined ? `Erlaubt sind ${formatNumber(min, 0)} bis ${formatNumber(max, 0)}.` : '' } })
+    return input
+  }
+  const weight = bodyField('weight', data.weight?.kg, [20, 400], (kg) => (kg === null ? db.weights.delete(day) : db.weights.put({ date: day, kg })),
+    { placeholder: lastWeight ? formatNumber(lastWeight.kg, 1) : '' })
+  const steps = bodyField('steps', data.steps?.count, [0, 200_000], (count) => (count === null ? db.steps.delete(day) : db.steps.put({ date: day, count: Math.round(count) })),
+    { inputMode: 'numeric' })
   const body = h('section', { className: 'card' }, h('h2', {}, 'Körper und Bewegung'),
-    field('Gewicht', weight, 'kg'), field('Schritte', steps),
+    field('Gewicht', weight, 'kg'), field('Schritte', steps), bodyError,
     h('ul', { className: 'products' }, ...data.activities.map((activity) => h('li', {}, h('button', { type: 'button', onclick: () => open(() => activityView(day, activity)) },
       h('span', {}, activity.name, activity.minutes !== null && h('small', {}, `${formatNumber(activity.minutes, 0)} min`)), h('span', { className: 'kcal' }, formatNutrient('kcal', activity.kcal)))))),
     button('Aktivität eintragen', () => open(() => activityView(day))))
 
-  const onVisible = () => { if (!document.hidden && chosen === null && toDay() !== day) refresh() }
-  document.addEventListener('visibilitychange', onVisible)
+  // A new day starts with today, whatever was chosen before.
+  const stopDayCheck = onNewDay(() => { chosen = null; refresh() })
   return {
     element: h('main', {}, top, summary,
       button('Strichcode scannen', () => openScanner({ kind: 'diary', date: day, meal: mealByTime(), depth: depth() }), 'primary scan-button'),
       ...meals, water, body),
-    leave: () => document.removeEventListener('visibilitychange', onVisible),
+    leave: stopDayCheck,
   }
 }

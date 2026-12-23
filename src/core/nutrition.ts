@@ -78,9 +78,14 @@ export function findIssues(n: Nutrients, basis: Basis, extras: Extras = {}): Iss
   return issues
 }
 
-/** Parses a German or English decimal. Empty means unknown (null), garbage means NaN. */
+/**
+ * Parses a German or English decimal. Empty means unknown (null), garbage means NaN.
+ * "2.000" is two thousand, as the app itself prints it, but "0.107" is a decimal.
+ */
 export function parseDecimal(input: string): number | null {
-  const text = input.trim().replace(',', '.')
+  const trimmed = input.trim()
+  const grouped = /^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(trimmed)
+  const text = (grouped ? trimmed.replaceAll('.', '') : trimmed).replace(',', '.')
   if (text === '') return null
   return /^\d+(\.\d+)?$|^\.\d+$/.test(text) ? Number(text) : NaN
 }

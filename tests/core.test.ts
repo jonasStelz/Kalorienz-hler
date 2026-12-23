@@ -60,6 +60,11 @@ describe('nutrition', () => {
     expect(parseDecimal('')).toBeNull()
     expect(parseDecimal('0')).toBe(0)
     expect(parseDecimal('1.2.3')).toBeNaN()
+    expect(parseDecimal('0.107')).toBe(0.107)
+    expect(parseDecimal('12.50')).toBe(12.5)
+    // Thousands as the app prints them
+    expect(parseDecimal('2.000')).toBe(2000)
+    expect(parseDecimal('10.500,5')).toBe(10500.5)
   })
 })
 
@@ -83,6 +88,10 @@ describe('Open Food Facts mapping', () => {
     // Here the energy happens to look like kJ.
     expect(findIssues({ ...beer.nutrients, kcal: 42, carbs: 2, protein: 0.5 }, 'ml')[0]!.text).toContain('Alkohol')
   })
+  it('treats impossible source values as unknown', () => {
+    const p = mapProduct({ nutriments: { fat_100g: -1, fiber_100g: -0.5, proteins_100g: 1e9 } })
+    expect(p).toMatchObject({ nutrients: emptyNutrients(), fiber: null })
+  })
   it('converts kJ if kcal is missing', () => {
     const p = mapProduct({ nutriments: { energy_100g: 2252, sodium_100g: 0.04 } })
     expect(p.nutrients.kcal).toBe(538)
@@ -104,6 +113,11 @@ Salz 0,107 g 0,016 g 0%`)
     expect(r.nutrients).toEqual(spread)
     expect(r.basisFound).toBe(true)
     expect(r.uncertain).toEqual([])
+  })
+  it('reads decimal points and milligrams', () => {
+    const r = parseLabel('pro 100 g\nEnergie 380.5 kcal\nSalz 500 mg')
+    expect(r.nutrients).toMatchObject({ kcal: 380.5, salt: 0.5 })
+    expect(parseLabel('pro 100 g\nEnergie 2.252 kJ / 539 kcal').nutrients.kcal).toBe(539)
   })
   it('uses the second column if the portion comes first', () => {
     const r = parseLabel(`Portion (30 g) 100 g

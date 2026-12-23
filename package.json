@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "assets": "node scripts/copy-ocr-assets.mjs",
+    "assets": "node scripts/copy-ocr-assets.mjs && node scripts/collect-licenses.mjs",
     "build": "npm run assets && tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "TZ=Europe/Vienna vitest run"

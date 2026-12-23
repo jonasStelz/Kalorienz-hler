@@ -1,3 +1,4 @@
+import { isDay } from '../core/dates'
 import { isInStoreCode } from '../core/gtin'
 import { findIssues, missingNutrients, NUTRIENT_LABELS, NUTRIENTS } from '../core/nutrition'
 import { scale } from '../core/totals'
@@ -17,14 +18,16 @@ export async function foodView(food: Food, target: Target, product: Product | nu
   const empty = missing.length === NUTRIENTS.length
   const issues = product ? findIssues(product.nutrients, product.basis, product) : []
   const start = prefs.lastAmount ?? (food.unit === 'portion' ? 1 : null)
-  let meal: Meal = target.kind === 'diary' ? target.meal : 'snack'
+  const form = target.form?.key === food.key ? target.form : null
+  let meal: Meal = form?.meal ?? (target.kind === 'diary' ? target.meal : 'snack')
   let saving = false
 
   const result = h('div', { 'aria-live': 'polite' })
-  const amount = numberInput('amount', start, { oninput: () => update(), enterKeyHint: 'done' })
+  const amount = numberInput('amount', start, { value: form?.amount ?? toInput(start), oninput: () => update(), enterKeyHint: 'done' })
   const maximum = food.unit === 'portion' ? 100 : 10_000
   const add = button(target.kind === 'diary' ? 'Ins Tagebuch' : 'Zum Rezept', () => void save(), 'primary')
-  const date = h('input', { id: 'date', type: 'date', value: target.kind === 'diary' ? target.date : '', required: true })
+  const date = h('input', { id: 'date', type: 'date', value: form?.date ?? (target.kind === 'diary' ? target.date : ''), required: true })
+  const keepForm = () => { target.form = { key: food.key, amount: amount.value, meal, date: date.value } }
 
   function update(): void {
     const value = readNumber(amount, 0, maximum)
@@ -38,12 +41,13 @@ export async function foodView(food: Food, target: Target, product: Product | nu
   async function save(): Promise<void> {
     const value = readNumber(amount, 0, maximum)
     if (!value || saving) return
-    if (target.kind === 'diary' && !date.value) return date.focus()
+    if (target.kind === 'diary' && !isDay(date.value)) return date.focus()
     saving = true
     if (target.kind === 'diary') {
       await db.entries.add({ id: newId(), date: date.value, meal, key: food.key, name: food.name, unit: food.unit, amount: value, per: food.per, createdAt: Date.now() })
     } else target.add({ key: food.key, name: food.name, unit: food.unit, amount: value, per: food.per })
     await changePrefs(food.key, { lastAmount: value, lastUsed: Date.now() })
+    target.form = undefined
     backTo(target.depth)
   }
 
@@ -51,6 +55,7 @@ export async function foodView(food: Food, target: Target, product: Product | nu
     button(`${portion.label} (${formatAmount(portion.amount, food.unit)})`, () => { amount.value = toInput(portion.amount); update() }),
     own && h('button', { type: 'button', className: 'chip-remove', 'aria-label': `${portion.label} entfernen`, onclick: async () => {
       await changePrefs(food.key, { portions: prefs.portions.filter((item) => item !== portion) })
+      keepForm()
       refresh()
     } }, '×'))
 
@@ -61,6 +66,7 @@ export async function foodView(food: Food, target: Target, product: Product | nu
     if (!portionName.value.trim()) return portionName.focus()
     if (!value) return portionAmount.focus()
     await changePrefs(food.key, { portions: [...prefs.portions, { label: portionName.value.trim(), amount: value }] })
+    keepForm()
     refresh()
   }
 
@@ -73,6 +79,7 @@ export async function foodView(food: Food, target: Target, product: Product | nu
   const top = header(food.name || 'Ohne Namen', back)
   top.append(star)
 
+  const leaveTo = (action: () => void) => () => { keepForm(); action() }
   const own = product?.code.startsWith('own:')
   const source = food.kind === 'bls' ? 'Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut' : food.kind === 'recipe' ? 'Eigenes Rezept' : product ? SOURCE_LABELS[product.source] : ''
 
@@ -85,10 +92,10 @@ export async function foodView(food: Food, target: Target, product: Product | nu
         h('p', {}, product?.source === 'off'
           ? 'Open Food Facts kennt dieses Produkt, aber dort hat noch niemand die Nährwerte eingetragen. Übernimm sie einmal von der Packung, danach sind sie gespeichert.'
           : 'Übernimm die Werte einmal von der Packung, danach sind sie gespeichert.'),
-        h('div', { className: 'stack' }, button('Tabelle fotografieren', actions.photo, 'primary'), button('Werte eintippen', actions.edit))),
+        h('div', { className: 'stack' }, button('Tabelle fotografieren', leaveTo(actions.photo), 'primary'), button('Werte eintippen', leaveTo(actions.edit)))),
       !empty && missing.length > 0 && h('div', { className: 'notice warn' },
         h('strong', {}, 'Angaben fehlen'), h('p', {}, `Unbekannt: ${missing.map((key) => NUTRIENT_LABELS[key].replace('davon ', '')).join(', ')}.`),
-        actions && button('Tabelle fotografieren', actions.photo)),
+        actions && button('Tabelle fotografieren', leaveTo(actions.photo))),
       issueBox(issues),
       h('section', { className: 'amount' },
         h('label', { htmlFor: 'amount' }, 'Menge'), h('div', { className: 'amount-row' }, amount, h('span', {}, food.unit === 'portion' ? 'Portionen' : food.unit)),
@@ -104,8 +111,8 @@ export async function foodView(food: Food, target: Target, product: Product | nu
       ...(product?.notes ?? []).map((note) => h('p', { className: 'muted' }, note)),
       h('p', { className: 'muted' }, `Quelle: ${source}${product?.edited && product.source === 'off' ? ', von dir geändert' : ''}.`),
       actions && product && h('div', { className: 'stack' },
-        !empty && button('Werte ändern', actions.edit),
-        missing.length === 0 && button('Tabelle fotografieren', actions.photo),
+        !empty && button('Werte ändern', leaveTo(actions.edit)),
+        missing.length === 0 && button('Tabelle fotografieren', leaveTo(actions.photo)),
         !own && (product.edited
           ? confirmButton('Online-Werte neu laden', 'Deine Änderungen ersetzen?', actions.reload)
           : button('Online-Werte neu laden', actions.reload, 'quiet')),

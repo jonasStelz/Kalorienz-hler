@@ -5,7 +5,7 @@ import { quickFoods, searchFoods, type Food } from '../data/foods'
 import { button, h } from './dom'
 import { openCode, openFood, openNewFood, openScanner } from './flow'
 import { formatNutrient, header, MEAL_LABELS, perLabel } from './labels'
-import { back, type View } from './router'
+import { back, onNewDay, refresh, type View } from './router'
 import type { Target } from './target'
 
 const CODE_ERRORS = {
@@ -19,7 +19,7 @@ export const foodList = (foods: Food[], onChoose: (food: Food) => void) =>
   h('ul', { className: 'products' }, ...foods.map((food) => h('li', {},
     h('button', { type: 'button', onclick: () => onChoose(food) },
       h('span', {}, food.name, (food.brand || KIND_LABELS[food.kind]) && h('small', {}, food.brand || KIND_LABELS[food.kind])),
-      h('span', { className: 'kcal' }, formatNutrient('kcal', food.per.kcal), h('small', {}, perLabel(food.unit).toLowerCase()))))))
+      h('span', { className: 'kcal' }, formatNutrient('kcal', food.per.kcal), h('small', {}, perLabel(food.unit).replace('J', 'j')))))))
 
 // Survives going back from a food to the results.
 let lastQuery = { target: null as Target | null, text: '' }
@@ -64,6 +64,8 @@ export async function addView(target: Target): Promise<View> {
   if (lastQuery.text) void find()
   else showQuick()
 
+  // The title may say "Heute", which is wrong after midnight.
+  const stopDayCheck = onNewDay(refresh)
   const title = target.kind === 'diary' ? `${MEAL_LABELS[target.meal]}, ${dayTitle(target.date)}` : 'Zutat wählen'
   return {
     element: h('main', {}, header(title, back),
@@ -71,6 +73,6 @@ export async function addView(target: Target): Promise<View> {
         h('label', { htmlFor: 'query' }, 'Lebensmittel suchen'), query),
       h('div', { className: 'row' }, button('Strichcode scannen', () => openScanner(target), 'primary grow'), button('Neu anlegen', () => openNewFood('', target))),
       results),
-    leave: () => { clearTimeout(timer); run++ },
+    leave: () => { clearTimeout(timer); run++; stopDayCheck() },
   }
 }

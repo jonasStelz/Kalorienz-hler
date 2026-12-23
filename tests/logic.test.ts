@@ -4,7 +4,7 @@ import { addDays, daysBetween, isDay, periodRange, shiftPeriod, toDay } from '..
 import { checkFast, fastingState, formatDuration, HOUR, type Fast } from '../src/core/fasting'
 import { computeGoals, NO_GOALS, type Profile } from '../src/core/goals'
 import { findIssues, type Nutrients } from '../src/core/nutrition'
-import { normalise, search } from '../src/core/search'
+import { search, spellings } from '../src/core/search'
 import { axis, goalFor, series } from '../src/core/stats'
 import { addUp, perPortion, scale } from '../src/core/totals'
 import { emptyDay } from '../src/data/days'
@@ -75,6 +75,7 @@ describe('goals', () => {
   it('does not go below the floor and refuses unsafe cases', () => {
     expect(compute({ sex: 'f', heightCm: 155, weightKg: 50, pal: 1.2, weeklyKg: -0.5 })).toMatchObject({ goals: { kcal: 1200 } })
     expect(compute({ birthYear: 2010 })).toHaveProperty('error')
+    for (const birthYear of [NaN, 85]) expect(compute({ birthYear })).toEqual({ error: expect.stringContaining('Geburtsjahr') })
     expect(compute({ weightKg: 55, weeklyKg: -0.5 })).toHaveProperty('error')
     expect(compute({ fatPercent: 40 })).toHaveProperty('error')
   })
@@ -98,6 +99,7 @@ describe('fasting', () => {
     expect(checkFast(fast('a', -12, -6), [fast('a', -30, -10)], now)).toBeNull()
     expect(checkFast(fast('a', 1, null), [], now)).toContain('Zukunft')
     expect(checkFast(fast('a', -4, -5), [], now)).toContain('Ende')
+    expect(checkFast(fast('a', -9e6, -4), [], now)).toContain('Datum')
     expect(checkFast({ ...fast('a', -4, null), start: NaN }, [], now)).toContain('vollständig')
   })
   it('formats durations beyond a day', () => {
@@ -145,8 +147,8 @@ describe('evaluation', () => {
 
 describe('built-in foods', () => {
   const rows = JSON.parse(readFileSync('public/bls.json', 'utf8')) as [string, string, ...(number | null)[]][]
-  const items = rows.map((row) => ({ row, text: normalise(row[1]) }))
-  const first = (query: string, count = 5) => search(items, (item) => item.text, query, count).map((item) => item.row[1])
+  const items = rows.map((row) => ({ row, names: spellings(row[1]) }))
+  const first = (query: string, count = 5) => search(items, (item) => item.names, query, count).map((item) => item.row[1])
   it('has complete rows and unique codes', () => {
     expect(rows).toHaveLength(7140)
     expect(new Set(rows.map((row) => row[0])).size).toBe(7140)
@@ -158,7 +160,9 @@ describe('built-in foods', () => {
     expect(bad.map((row) => row[1])).toEqual([])
   })
   it('finds everyday foods, also without umlauts', () => {
-    for (const [query, wanted] of [['apfel', 'Apfel'], ['banane', 'Banane'], ['möhre', 'Möhre'], ['moehre', 'Möhre'], ['kartoffel gekocht', 'Kartoffel'], ['hühnerei', 'Hühnerei'], ['reis', 'Reis'], ['käse', 'äse']] as const)
+    for (const [query, wanted] of [['apfel', 'Apfel'], ['banane', 'Banane'], ['möhre', 'Möhre'], ['moehre', 'Möhre'], ['kartoffel gekocht', 'Kartoffel'], ['hühnerei', 'Hühnerei'], ['reis', 'Reis'], ['käse', 'äse'],
+      ['haferflocken', 'Hafer Flocken'], ['weizenmehl', 'Weizen Mehl'], ['rinderhackfleisch', 'Rind Hackfleisch, roh'], ['putenbrust', 'Pute Brust, ohne Haut, roh'],
+      ['hühnerbrust', 'Hähnchen Brust'], ['nudeln', 'Teigwaren eifrei, roh'], ['ei', 'Hühnerei roh'], ['walnüsse', 'Walnuss'], ['topfen', 'Speisequark'], ['erdäpfel', 'Kartoffel']] as const)
       expect(first(query).join(' | '), query).toContain(wanted)
     expect(first('x')).toEqual([])
     expect(first('qqqq')).toEqual([])

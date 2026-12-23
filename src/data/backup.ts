@@ -26,15 +26,15 @@ export class BackupError extends Error {}
 
 type Check = (value: unknown) => boolean
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value)
-const text: Check = (value) => typeof value === 'string' && value.length <= 5000
+const text: Check = (value) => typeof value === 'string'
 const id: Check = (value) => typeof value === 'string' && value.length > 0 && value.length <= 200
-const amount: Check = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1e6
+const amount: Check = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0
 const time: Check = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 1e14
 const day: Check = isDay
 const orNull = (check: Check): Check => (value) => value === null || check(value)
 const optional = (check: Check): Check => (value) => value === undefined || value === null || check(value)
 const oneOf = (...allowed: unknown[]): Check => (value) => allowed.includes(value)
-const listOf = (check: Check): Check => (value) => Array.isArray(value) && value.length <= 1000 && value.every(check)
+const listOf = (check: Check): Check => (value) => Array.isArray(value) && value.every(check)
 const shape = (fields: Record<string, Check>): Check => (value) => isRow(value) && Object.entries(fields).every(([key, check]) => check(value[key]))
 const nutrients = shape(Object.fromEntries(NUTRIENTS.map((key) => [key, orNull(amount)])))
 const portion = shape({ label: text, amount })
@@ -95,12 +95,12 @@ export function parseBackup(content: string): Backup {
  */
 export async function restoreBackup(backup: Backup, mode: 'replace' | 'merge'): Promise<void> {
   await db.transaction('rw', TABLES.map((name) => db.table(name)), async () => {
-    const running = mode === 'merge' ? await db.fasts.filter((fast) => fast.end === null).first() : undefined
+    const localFasts = mode === 'merge' ? await db.fasts.toArray() : []
     for (const name of TABLES) {
       if (mode === 'replace') await db.table(name).clear()
       let rows = backup.data[name]
-      // Only one fast can run at a time; the one on this device goes on.
-      if (name === 'fasts' && running) rows = rows.filter((fast) => fast.end !== null || fast.id === running.id)
+      // A running fast from the file must not reopen or overlap what happened here since.
+      if (name === 'fasts') rows = rows.filter((fast) => fast.end !== null || !localFasts.some((local) => local.id === fast.id || local.end === null || local.end > (fast.start as number)))
       await db.table(name).bulkPut(rows)
     }
   })

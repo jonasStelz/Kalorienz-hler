@@ -9,10 +9,11 @@ const ERRORS: Record<CameraError, string> = {
   denied: 'Der Kamerazugriff wurde abgelehnt. iPhone: Einstellungen, Apps, Safari, Kamera. Android: Schloss neben der Adresse oder App-Info, Berechtigungen.',
   none: 'Es wurde keine Kamera gefunden.',
   busy: 'Die Kamera wird gerade von einer anderen App benutzt.',
+  interrupted: 'Die Kamera wurde unterbrochen.',
   failed: 'Die Kamera ließ sich nicht starten.',
 }
 
-export function scanView(onCode: (hit: Decoded) => void): View {
+export function scanView(onCode: (hit: Decoded) => void, onType: () => void): View {
   const video = h('video', { muted: true, autoplay: true, playsInline: true })
   video.setAttribute('playsinline', '')
   const status = h('p', { className: 'scan-status', role: 'status' }, 'Kamera startet …')
@@ -47,6 +48,7 @@ export function scanView(onCode: (hit: Decoded) => void): View {
     },
     onError(error, detail) {
       status.textContent = `${ERRORS[error]} Du kannst den Strichcode fotografieren oder die Nummer eintippen.`
+      controls.replaceChildren(h('button', { type: 'button', onclick: () => void scanner.start() }, 'Kamera neu starten'))
       void log(`Kamera-Fehler ${detail}`)
     },
   })
@@ -57,7 +59,7 @@ export function scanView(onCode: (hit: Decoded) => void): View {
     void log(hit ? `Strichcode-Foto ${hit.key} (${hit.kind})` : 'Strichcode-Foto: nichts erkannt')
     if (hit) { scanner.stop(); onCode(hit) }
     else { status.textContent = 'Auf dem Foto wurde kein Strichcode erkannt.'; void scanner.start() }
-  })())
+  })(), () => void scanner.start())
 
   // Phones cut the camera in the background, so restart it when the app is visible again.
   const onVisibility = () => { if (document.hidden) scanner.stop(); else void scanner.start() }
@@ -69,7 +71,8 @@ export function scanView(onCode: (hit: Decoded) => void): View {
       h('div', { className: 'scan-panel' }, status, controls,
         h('div', { className: 'row' },
           h('button', { type: 'button', onclick: back }, 'Abbrechen'),
-          h('button', { type: 'button', onclick: () => photo.click() }, 'Strichcode fotografieren')), photo)),
+          h('button', { type: 'button', onclick: () => { scanner.stop(); photo.click() } }, 'Fotografieren'),
+          h('button', { type: 'button', onclick: onType }, 'Nummer eintippen')), photo)),
     leave() {
       document.removeEventListener('visibilitychange', onVisibility)
       scanner.stop()

@@ -1,3 +1,5 @@
+import { toDay } from '../core/dates'
+
 /** A view returns its element and an optional cleanup (e.g. switching off the camera). */
 export interface View { element: HTMLElement; leave?: () => void }
 export type ViewFactory = () => View | Promise<View>
@@ -15,6 +17,9 @@ async function render(keepScroll = false): Promise<void> {
   current?.leave?.()
   current = view
   document.getElementById('app')!.replaceChildren(view.element)
+  // Screen readers announce the new view.
+  const title = keepScroll ? null : view.element.querySelector('h1')
+  if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }) }
   window.scrollTo(0, scroll)
 }
 
@@ -32,6 +37,15 @@ export function replace(factory: ViewFactory): void {
 
 /** Shows changed data in the current view without jumping to the top. */
 export const refresh = () => void render(true)
+
+/** Calls back once the calendar day has changed since now, also if the app slept meanwhile. Returns the cleanup. */
+export function onNewDay(callback: () => void): () => void {
+  const day = toDay()
+  const check = () => { if (!document.hidden && toDay() !== day) callback() }
+  const timer = window.setInterval(check, 20_000)
+  document.addEventListener('visibilitychange', check)
+  return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check) }
+}
 
 export const back = () => history.back()
 

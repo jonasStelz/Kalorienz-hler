@@ -19,6 +19,11 @@ async function foodsView(): Promise<View> {
 
 const link = (text: string, href: string) => h('a', { href, target: '_blank', rel: 'noreferrer' }, text)
 
+async function licensesView(): Promise<View> {
+  const text = await fetch(new URL('./licenses.txt', document.baseURI)).then((response) => response.text()).catch(() => 'Die Texte ließen sich nicht laden.')
+  return { element: h('main', {}, header('Lizenztexte', back), h('pre', { className: 'licenses' }, text)) }
+}
+
 const sourcesView = (): View => ({
   element: h('main', {}, header('Quellen und Lizenzen', back),
     h('h2', {}, 'Verpackte Produkte'),
@@ -27,7 +32,8 @@ const sourcesView = (): View => ({
     h('p', {}, 'Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0. Karlsruhe. ', link('DOI 10.25826/Data20251217-134202-0', 'https://doi.org/10.25826/Data20251217-134202-0'), ', Lizenz ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/deed.de'), '.'),
     h('p', { className: 'muted' }, 'Für die App gekürzt auf Name, Energie, Fett, Kohlenhydrate, Zucker, Eiweiß und Salz und gerundet. Spuren unter der Nachweisgrenze sind als 0 geführt, fehlende Werte als unbekannt. Alle Werte gelten je 100 g essbarem Anteil, auch bei Getränken.'),
     h('h2', {}, 'Software'),
-    h('p', {}, 'zxing-wasm (MIT), Tesseract und tesseract.js (Apache 2.0), Dexie (Apache 2.0).')),
+    h('p', {}, 'zxing-cpp, zxing-wasm, Tesseract, tesseract.js, Dexie und Workbox. Danke an alle, die daran arbeiten.'),
+    button('Lizenztexte anzeigen', () => open(licensesView))),
 })
 
 export async function moreView(): Promise<View> {

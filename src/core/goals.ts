@@ -48,7 +48,8 @@ export interface GoalResult {
 export function computeGoals(profile: Profile, year: number, previous: Goals): GoalResult | { error: string } {
   const { sex, heightCm, weightKg, pal, weeklyKg, fatPercent, carbsPercent, proteinPercent } = profile
   const age = year - profile.birthYear
-  if (!(age >= 18 && age <= 110)) return { error: 'Die Formel gilt nur für Erwachsene. Bitte setze die Ziele selbst, unter 18 Jahren am besten mit ärztlichem Rat.' }
+  if (!(age >= 0 && age <= 110)) return { error: 'Bitte das Geburtsjahr mit vier Ziffern eingeben, zum Beispiel 1990.' }
+  if (age < 18) return { error: 'Die Formel gilt nur für Erwachsene. Bitte setze die Ziele selbst, unter 18 Jahren am besten mit ärztlichem Rat.' }
   if (!(heightCm >= 120 && heightCm <= 230)) return { error: 'Bitte eine Größe zwischen 120 und 230 cm eingeben.' }
   if (!(weightKg >= 30 && weightKg <= 350)) return { error: 'Bitte ein Gewicht zwischen 30 und 350 kg eingeben.' }
   if (!(pal >= 1 && pal <= 2.6)) return { error: 'Bitte eine Aktivität wählen.' }
@@ -65,7 +66,7 @@ export function computeGoals(profile: Profile, year: number, previous: Goals): G
   let kcal = wanted
   if (kcal < MIN_KCAL[sex]) {
     kcal = MIN_KCAL[sex]
-    notes.push(`Rechnerisch wären es ${Math.round(wanted)} kcal. Weniger als ${kcal} kcal am Tag schlägt die App nicht vor, du nimmst also langsamer ab als gewählt.`)
+    notes.push(`Rechnerisch wären es ${Math.round(wanted)} kcal. Weniger als ${kcal} kcal am Tag schlägt die App nicht vor.${weeklyKg < 0 ? ' Du nimmst also langsamer ab als gewählt.' : ''}`)
   } else if (kcal < resting) {
     notes.push('Das Ziel liegt unter deinem Ruheumsatz. Ein kleineres Wochenziel ist auf Dauer leichter durchzuhalten.')
   }

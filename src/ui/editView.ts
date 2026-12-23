@@ -22,15 +22,15 @@ export function editView(draft: Draft, onSaved: () => void, title = 'Werte best√
     h('label', { htmlFor: 'alcohol' }, 'Alkohol', h('small', {}, 'nur bei Bier, Wein und √Ñhnlichem')), alcohol, h('span', {}, '% vol'))
   const problems = h('div')
   const error = h('p', { className: 'error', role: 'alert' })
-  const name = h('input', { id: 'name', value: draft.name, autocomplete: 'off', required: true })
-  const brand = h('input', { id: 'brand', value: draft.brand, autocomplete: 'off' })
+  const name = h('input', { id: 'name', value: draft.name, autocomplete: 'off', required: true, maxLength: 200 })
+  const brand = h('input', { id: 'brand', value: draft.brand, autocomplete: 'off', maxLength: 200 })
 
   const readForm = (): Nutrients | null => {
     const values = {} as Nutrients
     let valid = true
     for (const key of NUTRIENTS) {
       const value = parseDecimal(inputs[key].value)
-      const bad = Number.isNaN(value)
+      const bad = value !== null && !(value <= (key === 'kcal' ? 10_000 : 1000))
       inputs[key].setAttribute('aria-invalid', String(bad))
       if (bad) valid = false
       values[key] = value
@@ -72,7 +72,7 @@ export function editView(draft: Draft, onSaved: () => void, title = 'Werte best√
   const save = async (event: Event) => {
     event.preventDefault()
     const nutrients = readForm()
-    if (!nutrients) return void (error.textContent = 'Bitte nur Zahlen eingeben, zum Beispiel 12,5. Leer bedeutet unbekannt.')
+    if (!nutrients) return void (error.textContent = 'Bitte die markierten Felder pr√ºfen. Erlaubt sind Zahlen wie 12,5. Leer bedeutet unbekannt.')
     if (!name.value.trim()) { error.textContent = 'Bitte einen Namen eingeben.'; return name.focus() }
     const { check: _check, hint: _hint, ...product } = draft
     try {

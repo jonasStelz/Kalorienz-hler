@@ -1,6 +1,6 @@
 import { decode, type Decoded } from './decoder'
 
-export type CameraError = 'insecure' | 'denied' | 'none' | 'busy' | 'failed'
+export type CameraError = 'insecure' | 'denied' | 'none' | 'busy' | 'interrupted' | 'failed'
 
 export interface ScanHandlers {
   onCode(hit: Decoded, milliseconds: number): void
@@ -42,6 +42,8 @@ export class CameraScanner {
       return this.fail(kind, `${name || 'Fehler'}: ${String((error as Error).message)}`)
     }
     const track = this.stream.getVideoTracks()[0]!
+    // Only fires when the system ends the camera, not after our own stop().
+    track.addEventListener('ended', () => { if (generation === this.generation) this.fail('interrupted', 'Kamera vom System beendet') })
     const capabilities = (track.getCapabilities?.() ?? {}) as CameraCapabilities
     if (capabilities.focusMode?.includes('continuous')) await this.apply({ focusMode: 'continuous' })
     if (generation !== this.generation) return

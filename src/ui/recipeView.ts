@@ -1,7 +1,7 @@
-import { missingNutrients, NUTRIENT_LABELS } from '../core/nutrition'
+import { missingNutrients, NUTRIENT_LABELS, NUTRIENTS } from '../core/nutrition'
 import { perPortion, scale } from '../core/totals'
 import { db, newId, type Recipe } from '../data/db'
-import { deleteFood, fromRecipe } from '../data/foods'
+import { deleteFood, fromRecipe, getFood } from '../data/foods'
 import { addView, foodList } from './addView'
 import { button, confirmButton, field, h, numberInput, readNumber } from './dom'
 import { openFood } from './flow'
@@ -9,31 +9,50 @@ import { formatNutrient, header, nutrientTable } from './labels'
 import { back, depth, open, refresh, type View } from './router'
 import { diaryNow } from './target'
 
+// Changes that were not saved survive leaving the view by accident.
+let unsaved: { draft: Recipe; exists: boolean } | null = null
+
 export async function recipesView(): Promise<View> {
   const recipes = await db.recipes.toArray()
   recipes.sort((a, b) => a.name.localeCompare(b.name, 'de'))
   return {
     element: h('main', {}, header('Rezepte', back),
-      button('Neues Rezept', () => openRecipe(), 'primary'),
+      unsaved && h('div', { className: 'notice warn' }, h('strong', {}, `Nicht gespeichert: ${unsaved.draft.name || 'neues Rezept'}`),
+        h('div', { className: 'row' },
+          button('Weiter bearbeiten', () => { const { draft, exists } = unsaved!; open(() => recipeView(draft, exists)) }, 'primary'),
+          button('Verwerfen', () => { unsaved = null; refresh() }))),
+      button('Neues Rezept', () => { const draft: Recipe = { id: newId(), name: '', portions: 2, ingredients: [], updatedAt: 0 }; open(() => recipeView(draft, false)) }, unsaved ? '' : 'primary'),
       recipes.length === 0
         ? h('p', { className: 'muted' }, 'Ein Rezept rechnet aus den Zutaten die Nährwerte pro Portion aus. Im Tagebuch wählst du es dann wie ein Lebensmittel.')
-        : foodList(recipes.map(fromRecipe), (food) => openRecipe(recipes.find((recipe) => `recipe:${recipe.id}` === food.key)))),
+        : foodList(recipes.map(fromRecipe), (food) => void openRecipe(food.key.slice(7)))),
   }
 }
 
-function openRecipe(recipe?: Recipe): void {
-  // The draft lives here, so it survives choosing ingredients in other views.
-  const draft: Recipe = recipe ? structuredClone(recipe) : { id: newId(), name: '', portions: 2, ingredients: [], updatedAt: 0 }
-  open(() => recipeView(draft, recipe !== undefined))
+async function openRecipe(id: string): Promise<void> {
+  const draft = await db.recipes.get(id)
+  if (!draft) return
+  // Values that were unknown when the ingredient was added may be known by now.
+  let filled = false
+  for (const item of draft.ingredients) {
+    if (missingNutrients(item.per).length === 0) continue
+    const food = await getFood(item.key).catch(() => null)
+    if (!food || food.unit !== item.unit) continue
+    for (const key of NUTRIENTS) if (item.per[key] === null && food.per[key] !== null) { item.per[key] = food.per[key]; filled = true }
+  }
+  if (filled) await db.recipes.update(id, { ingredients: draft.ingredients })
+  open(() => recipeView(draft, true))
 }
 
 function recipeView(draft: Recipe, exists: boolean): View {
+  // The draft outlives this view, so it survives choosing ingredients in other views.
+  const changed = () => { unsaved = { draft, exists } }
+  const amounts: HTMLInputElement[] = []
   const error = h('p', { className: 'error', role: 'alert' })
   const result = h('div', { 'aria-live': 'polite' })
-  const name = h('input', { id: 'name', value: draft.name, autocomplete: 'off', maxLength: 120, oninput: () => { draft.name = name.value } })
+  const name = h('input', { id: 'name', value: draft.name, autocomplete: 'off', maxLength: 120, oninput: () => { draft.name = name.value; changed() } })
   const portions = numberInput('portions', draft.portions, { oninput: () => {
     const value = readNumber(portions, 0.1, 1000)
-    if (value) { draft.portions = value; update() }
+    if (value) { draft.portions = value; changed(); update() }
   } })
 
   function update(): void {
@@ -48,23 +67,27 @@ function recipeView(draft: Recipe, exists: boolean): View {
   }
   update()
 
-  const save = async (event: Event) => {
-    event.preventDefault()
-    if (!draft.name.trim()) { error.textContent = 'Bitte einen Namen eingeben.'; return name.focus() }
-    if (!readNumber(portions, 0.1, 1000)) return void (error.textContent = 'Bitte die Anzahl der Portionen eingeben.')
-    if (draft.ingredients.length === 0) return void (error.textContent = 'Bitte mindestens eine Zutat hinzufügen.')
+  /** Stores the recipe, or shows what is missing and returns false. */
+  const save = async (): Promise<boolean> => {
+    const refuse = (text: string, input?: HTMLInputElement) => { error.textContent = text; input?.focus(); return false }
+    if (!draft.name.trim()) return refuse('Bitte einen Namen eingeben.', name)
+    if (!readNumber(portions, 0.1, 1000)) return refuse('Bitte die Anzahl der Portionen eingeben.', portions)
+    if (draft.ingredients.length === 0) return refuse('Bitte mindestens eine Zutat hinzufügen.')
+    const wrong = amounts.find((input) => !(Number(readNumber(input)) > 0) || input.getAttribute('aria-invalid') === 'true')
+    if (wrong) return refuse('Bitte bei jeder Zutat eine Menge eingeben.', wrong)
     await db.recipes.put({ ...draft, name: draft.name.trim(), updatedAt: Date.now() })
-    back()
+    unsaved = null
+    return true
   }
 
   const addIngredient = () => {
-    const target = { kind: 'recipe' as const, depth: depth(), add: (item: Recipe['ingredients'][number]) => { draft.ingredients.push(item) } }
+    const target = { kind: 'recipe' as const, depth: depth(), add: (item: Recipe['ingredients'][number]) => { draft.ingredients.push(item); changed() } }
     open(() => addView(target))
   }
 
   return {
     element: h('main', {}, header(exists ? 'Rezept ändern' : 'Neues Rezept', back),
-      h('form', { noValidate: true, onsubmit: (event: Event) => void save(event) },
+      h('form', { noValidate: true, onsubmit: async (event: Event) => { event.preventDefault(); if (await save()) back() } },
         h('div', { className: 'text-field' }, h('label', { htmlFor: 'name' }, 'Name'), name),
         field('Ergibt', portions, 'Port.'),
         h('h2', {}, 'Zutaten'),
@@ -72,18 +95,19 @@ function recipeView(draft: Recipe, exists: boolean): View {
           const maximum = item.unit === 'portion' ? 100 : 100_000
           const amount = numberInput(`amount-${draft.ingredients.indexOf(item)}`, item.amount, { 'aria-label': `Menge ${item.name}`, oninput: () => {
             const value = readNumber(amount, 0, maximum)
-            if (value) { item.amount = value; energy.textContent = kcal(); update() }
+            if (value) { item.amount = value; changed(); energy.textContent = kcal(); update() }
           } })
+          amounts.push(amount)
           const kcal = () => formatNutrient('kcal', scale(item.per, item.unit, item.amount).kcal)
           const energy = h('small', {}, kcal())
           return h('li', {}, h('span', {}, item.name, energy), amount, h('span', {}, item.unit),
-            h('button', { type: 'button', className: 'chip-remove', 'aria-label': `${item.name} entfernen`, onclick: () => { draft.ingredients.splice(draft.ingredients.indexOf(item), 1); refresh() } }, '×'))
+            h('button', { type: 'button', className: 'chip-remove', 'aria-label': `${item.name} entfernen`, onclick: () => { draft.ingredients.splice(draft.ingredients.indexOf(item), 1); changed(); refresh() } }, '×'))
         })),
         button('Zutat hinzufügen', addIngredient), result,
         h('p', { className: 'muted' }, 'Wiege die Zutaten so, wie sie in der Liste stehen, zum Beispiel Nudeln roh. Wasser, das verdampft, ändert die Nährwerte pro Portion nicht.'),
         error, h('button', { type: 'submit', className: 'primary' }, 'Rezept speichern')),
       exists && h('div', { className: 'stack' },
-        button('Ins Tagebuch', () => openFood(`recipe:${draft.id}`, diaryNow())),
-        confirmButton('Rezept löschen', 'Wirklich löschen? Tagebucheinträge bleiben.', () => void deleteFood(`recipe:${draft.id}`).then(back)))),
+        button('Speichern und ins Tagebuch', async () => { if (await save()) openFood(`recipe:${draft.id}`, diaryNow()) }),
+        confirmButton('Rezept löschen', 'Wirklich löschen? Tagebucheinträge bleiben.', () => { unsaved = null; void deleteFood(`recipe:${draft.id}`).then(back) }))),
   }
 }
