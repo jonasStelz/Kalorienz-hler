@@ -2,12 +2,12 @@ import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import pkg from './package.json' with { type: 'json' }
 
-// Production-only policy: the page may talk to its own origin and Open Food Facts, nothing else.
+// Production-only policy: the page may talk to its own origin, Open Food Facts and, for meal photos, Google Gemini.
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self'",
-  "connect-src 'self' https://world.openfoodfacts.org",
+  "connect-src 'self' https://world.openfoodfacts.org https://generativelanguage.googleapis.com",
   "img-src 'self' blob: data:",
   "media-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",

@@ -1,3 +1,4 @@
+import { getKey } from '../data/gemini'
 import { getSetting } from '../data/db'
 import { ownFoods } from '../data/foods'
 import { foodList } from './addView'
@@ -7,6 +8,7 @@ import { button, h } from './dom'
 import { openFood, openNewFood } from './flow'
 import { goalsView } from './goalsView'
 import { header } from './labels'
+import { keyView } from './keyView'
 import { recipesView } from './recipeView'
 import { back, open, type View, type ViewFactory } from './router'
 import { diaryNow } from './target'
@@ -31,6 +33,8 @@ const sourcesView = (): View => ({
     h('h2', {}, 'Grundlebensmittel'),
     h('p', {}, 'Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0. Karlsruhe. ', link('DOI 10.25826/Data20251217-134202-0', 'https://doi.org/10.25826/Data20251217-134202-0'), ', Lizenz ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/deed.de'), '.'),
     h('p', { className: 'muted' }, 'Für die App gekürzt auf Name, Energie, Fett, Kohlenhydrate, Zucker, Eiweiß und Salz und gerundet. Spuren unter der Nachweisgrenze sind als 0 geführt, fehlende Werte als unbekannt. Alle Werte gelten je 100 g essbarem Anteil, auch bei Getränken.'),
+    h('h2', {}, 'Essen per Foto'),
+    h('p', {}, 'Geschätzt von Google Gemini, nur mit deinem eigenen Schlüssel und nur, wenn du ein Foto auswerten lässt. Die Schätzung kann deutlich danebenliegen.'),
     h('h2', {}, 'Software'),
     h('p', {}, 'zxing-cpp, zxing-wasm, Tesseract, tesseract.js, Dexie und Workbox. Danke an alle, die daran arbeiten.'),
     button('Lizenztexte anzeigen', () => open(licensesView))),
@@ -43,11 +47,12 @@ export async function moreView(): Promise<View> {
     ['Ziele', 'Energie, Makros und Wasser', goalsView],
     ['Rezepte', 'Nährwerte pro Portion', recipesView],
     ['Meine Lebensmittel', 'Gescannt und selbst angelegt', foodsView],
+    ['Essen per Foto', getKey() ? 'Schlüssel gespeichert' : 'Kostenlosen Google-Schlüssel einrichten', () => keyView()],
     ['Sicherung', old ? 'Seit über 30 Tagen keine Sicherung' : 'Export und Import', backupView],
     ['Test und Diagnose', 'Verbindung, Offline-Stand, Protokoll', diagnosticsView],
     ['Quellen und Lizenzen', 'Woher die Nährwerte kommen', sourcesView],
   ]
-  if (last === null) items[3]![1] = 'Noch keine Sicherung angelegt'
+  if (last === null) items.find(([title]) => title === 'Sicherung')![1] = 'Noch keine Sicherung angelegt'
   return { element: h('main', {}, header('Mehr'), h('ul', { className: 'products menu' }, ...items.map(([title, text, view]) => h('li', {},
     h('button', { type: 'button', onclick: () => open(view) }, h('span', {}, title, h('small', {}, text)), h('span', { 'aria-hidden': 'true' }, '›')))))) }
 }

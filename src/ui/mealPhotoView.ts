@@ -2,45 +2,75 @@ import { isDay } from '../core/dates'
 import { MAX_GRAMS, type Estimate } from '../core/estimate'
 import { emptyNutrients, findIssues, NUTRIENT_LABELS, NUTRIENTS } from '../core/nutrition'
 import { addUp, scale } from '../core/totals'
-import { db, MEALS, newId, type Entry } from '../data/db'
+import { db, log, MEALS, newId, type Entry } from '../data/db'
+import { estimateMeal, getKey } from '../data/gemini'
 import { loadImage } from '../scan/decoder'
 import { button, choice, field, h, numberInput, pickImage, readNumber, toInput } from './dom'
+import { FAILURES, keyView } from './keyView'
 import { formatTotal, header, issueBox, MEAL_LABELS } from './labels'
-import { back, backTo, open, type View } from './router'
+import { back, backTo, replace, type View } from './router'
 import type { Target } from './target'
 
 type DiaryTarget = Extract<Target, { kind: 'diary' }>
 
 const MAX_SIDE = 1280
 
-/** Takes a photo of a meal. It is only kept in memory and never stored. */
+/** Takes a photo of a meal and has it estimated. The photo is only kept in memory and never stored. */
 export function mealPhotoView(target: DiaryTarget): View {
+  const key = getKey()
+  if (!key) return keyView(() => replace(() => mealPhotoView(target)))
+  let gone = false
+  let run = 0
+  let photo: HTMLCanvasElement | null = null
   const status = h('p', { role: 'status' }, 'Fotografiere den ganzen Teller schräg von oben. Eine Gabel daneben hilft, die Menge zu schätzen.')
+  const stage = h('div')
+  const retry = h('div', { className: 'stack', hidden: true })
+
+  const review = (items: Estimate[]) => { const canvas = photo!; replace(() => estimateView(canvas, items, target)) }
+  const estimate = async () => {
+    const token = ++run
+    retry.hidden = true
+    status.textContent = 'Das Essen wird geschätzt, das dauert einige Sekunden …'
+    const startedAt = performance.now()
+    const result = await estimateMeal(photo!.toDataURL('image/jpeg', 0.85).split(',')[1]!, key)
+    const seconds = ((performance.now() - startedAt) / 1000).toFixed(1)
+    void log('items' in result ? `Essensfoto: ${result.items.length} Speisen in ${seconds} s` : `Essensfoto: ${result.failure} nach ${seconds} s ${result.detail}`)
+    if (gone || token !== run) return
+    if ('items' in result) return review(result.items)
+    status.textContent = FAILURES[result.failure]
+    retry.hidden = false
+  }
   const load = async (file: File) => {
+    run++
+    retry.hidden = true
     status.textContent = 'Foto wird geladen …'
     try {
       const image = await loadImage(file)
       const factor = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight))
       // Redrawing also drops the metadata of the file, such as the place it was taken.
-      const photo = h('canvas', { width: Math.round(image.naturalWidth * factor), height: Math.round(image.naturalHeight * factor) })
-      photo.getContext('2d')!.drawImage(image, 0, 0, photo.width, photo.height)
-      status.textContent = ''
-      const items: Estimate[] = []
-      open(() => estimateView(photo, items, target))
+      const canvas = h('canvas', { className: 'meal-photo', width: Math.round(image.naturalWidth * factor), height: Math.round(image.naturalHeight * factor) })
+      canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height)
+      photo = canvas
+      stage.replaceChildren(canvas)
     } catch {
       status.textContent = 'Dieses Bild ließ sich nicht öffnen. Bitte ein anderes wählen.'
+      return
     }
+    await estimate()
   }
+  retry.append(button('Noch einmal versuchen', () => void estimate(), 'primary'), button('Selbst eintragen', () => review([])))
   const camera = pickImage(true, (file) => void load(file))
   const gallery = pickImage(false, (file) => void load(file))
   return {
-    element: h('main', {}, header('Essen fotografieren', back), status,
-      h('div', { className: 'stack' }, button('Foto aufnehmen', () => camera.click(), 'primary'), button('Bild aus Galerie', () => gallery.click())), camera, gallery),
+    element: h('main', {}, header('Essen fotografieren', back), stage, status, retry,
+      h('div', { className: 'stack' }, button('Foto aufnehmen', () => camera.click(), 'primary'), button('Bild aus Galerie', () => gallery.click())),
+      h('p', { className: 'muted' }, 'Das Foto wird zur Auswertung an Google gesendet.'), camera, gallery),
+    leave() { gone = true },
   }
 }
 
 /** Every estimated food is checked and corrected here before it goes into the diary. */
-export function estimateView(photo: HTMLCanvasElement, items: Estimate[], target: DiaryTarget): View {
+function estimateView(photo: HTMLCanvasElement, items: Estimate[], target: DiaryTarget): View {
   let { meal } = target
   let saving = false
   const list = h('div')
@@ -121,7 +151,6 @@ export function estimateView(photo: HTMLCanvasElement, items: Estimate[], target
     backTo(target.depth)
   }
 
-  photo.className = 'meal-photo'
   return {
     element: h('main', {}, header('Schätzung prüfen', back), photo, total,
       h('p', { className: 'notice warn' }, 'Mengen, Öl und Soßen sind auf einem Foto schwer zu erkennen. Vergleiche jede Speise und korrigiere sie.'),
