@@ -6,15 +6,16 @@ const stack: ViewFactory[] = []
 let current: View | null = null
 let rendering = 0
 
-async function render(): Promise<void> {
+async function render(keepScroll = false): Promise<void> {
   const token = ++rendering
-  current?.leave?.()
-  current = null
+  const scroll = keepScroll ? window.scrollY : 0
+  if (!keepScroll) { current?.leave?.(); current = null }
   const view = await stack.at(-1)!()
   if (token !== rendering) return view.leave?.()
+  current?.leave?.()
   current = view
   document.getElementById('app')!.replaceChildren(view.element)
-  window.scrollTo(0, 0)
+  window.scrollTo(0, scroll)
 }
 
 // The URL never changes: iOS asks for camera permission again after URL changes.
@@ -29,15 +30,27 @@ export function replace(factory: ViewFactory): void {
   void render()
 }
 
+/** Shows changed data in the current view without jumping to the top. */
+export const refresh = () => void render(true)
+
 export const back = () => history.back()
+
+/** Number of open views. Remember it to return to the current view later with backTo. */
+export const depth = () => stack.length
+export function backTo(target: number): void {
+  if (stack.length > target) history.go(target - stack.length)
+  else refresh()
+}
 
 export function startRouter(home: ViewFactory): void {
   history.replaceState({ depth: 1 }, '')
   stack.push(home)
   addEventListener('popstate', (event) => {
-    const depth = (event.state as { depth?: number } | null)?.depth ?? 1
-    // Forward navigation to a closed view is not possible, stay where we are.
-    stack.length = Math.max(1, Math.min(depth, stack.length))
+    const wanted = (event.state as { depth?: number } | null)?.depth ?? 1
+    // Forward navigation to a closed view is not possible, so undo it.
+    if (wanted > stack.length) return history.go(stack.length - wanted)
+    if (wanted === stack.length) return
+    stack.length = wanted
     void render()
   })
   void render()

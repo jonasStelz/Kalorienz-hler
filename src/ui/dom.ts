@@ -1,3 +1,5 @@
+import { parseDecimal } from '../core/nutrition'
+
 type Child = Node | string | null | false | undefined
 type Props = Record<string, unknown>
 
@@ -15,6 +17,49 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
 }
 
 export const formatNumber = (value: number, digits: number) => value.toLocaleString('de-DE', { maximumFractionDigits: digits })
+/** For input fields: decimal comma, no thousands separator. */
+export const toInput = (value: number | null | undefined, digits = 3) =>
+  value === null || value === undefined ? '' : value.toLocaleString('de-DE', { maximumFractionDigits: digits, useGrouping: false })
+
+export const button = (label: string, onclick: (event: Event) => void, className = '') =>
+  h('button', { type: 'button', className, onclick }, label)
+
+/** Asks once more on the same button before something is lost. */
+export function confirmButton(label: string, question: string, onConfirm: () => void): HTMLButtonElement {
+  let armed = false
+  const element = button(label, () => {
+    if (armed) return onConfirm()
+    armed = true
+    element.textContent = question
+    element.classList.add('danger')
+    setTimeout(() => { armed = false; element.textContent = label; element.classList.remove('danger') }, 4000)
+  }, 'quiet')
+  return element
+}
+
+/** Reads a number field. Returns undefined and marks the field if the input is not usable. */
+export function readNumber(input: HTMLInputElement, min = 0, max = 1e6): number | null | undefined {
+  const value = parseDecimal(input.value)
+  const bad = value !== null && (Number.isNaN(value) || value < min || value > max)
+  input.setAttribute('aria-invalid', String(bad))
+  return bad ? undefined : value
+}
+
+export const numberInput = (id: string, value: number | null | undefined, props: Props = {}) =>
+  h('input', { id, inputMode: 'decimal', autocomplete: 'off', value: toInput(value), ...props })
+
+export const field = (label: string, input: HTMLElement, unit = '', hint = '') =>
+  h('div', { className: 'field' }, h('label', { htmlFor: input.id }, label, hint && h('small', {}, hint)), input, h('span', {}, unit))
+
+/** A row of buttons of which one is chosen. */
+export function choice<T extends string>(label: string, options: [T, string][], chosen: T, onChoose: (value: T) => void): HTMLElement {
+  return h('div', { className: 'segments', role: 'group', 'aria-label': label }, ...options.map(([value, text]) =>
+    h('button', { type: 'button', 'aria-pressed': String(value === chosen), onclick: (event: Event) => {
+      const self = event.currentTarget as HTMLElement
+      for (const other of self.parentElement!.children) other.setAttribute('aria-pressed', String(other === self))
+      onChoose(value)
+    } }, text)))
+}
 
 /** Opens a native picker. With capture, phones go straight to the rear camera. */
 export function pickImage(capture: boolean, onFile: (file: File) => void): HTMLInputElement {

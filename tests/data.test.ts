@@ -1,0 +1,113 @@
+import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { emptyNutrients } from '../src/core/nutrition'
+import { BackupError, createBackup, parseBackup, restoreBackup } from '../src/data/backup'
+import { db, getSetting, setSetting, type Product } from '../src/data/db'
+import { loadDays } from '../src/data/days'
+import { changePrefs, deleteFood, getPrefs, ownFoods } from '../src/data/foods'
+
+const product: Product = {
+  code: '4000417025005', name: 'Riegel', brand: 'X', basis: 'g', nutrients: { ...emptyNutrients(), kcal: 500 },
+  source: 'off', edited: false, notes: [], savedAt: 1000,
+}
+
+beforeAll(async () => {
+  // The database exactly as version 0.1 of the app created it on the phones.
+  const old = new Dexie('krume')
+  old.version(1).stores({ products: 'code, savedAt', log: '++id' })
+  await old.table('products').bulkAdd([{ ...product, lastAmount: 45 }, { ...product, code: '96385074', savedAt: 2000, lastAmount: null }])
+  await old.table('log').add({ at: 1, text: 'alt' })
+  old.close()
+})
+
+it('upgrades the first version without losing products', async () => {
+  expect(await db.products.count()).toBe(2)
+  expect((await db.products.get(product.code))!.nutrients.kcal).toBe(500)
+  expect(await getPrefs(product.code)).toEqual({ key: product.code, favorite: 0, portions: [], lastAmount: 45, lastUsed: 1000 })
+  expect(await db.log.count()).toBe(1)
+})
+
+const entry = (id: string, date: string, createdAt = 1) => ({ id, date, meal: 'lunch' as const, key: product.code, name: 'Riegel', unit: 'g' as const, amount: 50, per: product.nutrients, createdAt })
+
+describe('data', () => {
+  beforeEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()))
+    await db.products.add(product)
+    await db.entries.bulkAdd([entry('b', '2026-12-23', 2), entry('a', '2026-12-23', 1), entry('c', '2026-12-24')])
+    await db.weights.add({ date: '2026-12-23', kg: 80.5 })
+    await db.water.add({ id: 'w', date: '2026-12-23', ml: 300, at: 5 })
+    await db.activities.add({ id: 's', date: '2026-12-23', name: 'Laufen', minutes: 30, kcal: null })
+    await db.steps.add({ date: '2026-12-23', count: 8000 })
+    await db.fasts.bulkAdd([{ id: 'f1', start: 1e12, end: 1e12 + 1e7, goalHours: 16 }, { id: 'f2', start: 2e12, end: null, goalHours: 16 }])
+    await db.recipes.add({ id: 'r', name: 'Brei', portions: 2, ingredients: [{ key: product.code, name: 'Riegel', unit: 'g', amount: 100, per: product.nutrients }], updatedAt: 1 })
+    await changePrefs(product.code, { favorite: 1, lastAmount: 50 })
+    await setSetting('goals', { kcal: 2000, fat: null, carbs: null, protein: null, water: 2000, addActivity: false })
+  })
+
+  it('collects a day', async () => {
+    const days = await loadDays('2026-12-01', '2026-12-23')
+    expect([...days.keys()]).toEqual(['2026-12-23'])
+    const day = days.get('2026-12-23')!
+    expect(day.entries.map((item) => item.id)).toEqual(['a', 'b'])
+    expect(day.totals.kcal).toEqual({ value: 500, partial: false })
+    expect(day.totals.fat.partial).toBe(true)
+    expect(day).toMatchObject({ waterMl: 300, activityKcal: 0, steps: { count: 8000 } })
+  })
+
+  it('keeps diary entries when a food is deleted', async () => {
+    await deleteFood(product.code)
+    expect((await ownFoods()).map((food) => food.key)).toEqual(['recipe:r'])
+    expect(await db.entries.count()).toBe(3)
+  })
+
+  it('restores an export exactly on an empty device', async () => {
+    const before = await createBackup()
+    const file = JSON.stringify(before)
+    await Promise.all(db.tables.map((table) => table.clear()))
+    await restoreBackup(parseBackup(file), 'replace')
+    expect((await createBackup()).data).toEqual(before.data)
+    // Unknown stays unknown on the way through the file.
+    expect((await db.entries.get('a'))!.per.salt).toBeNull()
+  })
+
+  it('merges without losing local entries and keeps one running fast', async () => {
+    const backup = parseBackup(JSON.stringify(await createBackup()))
+    await db.entries.delete('a')
+    await db.entries.add(entry('new', '2026-12-25'))
+    await db.fasts.clear()
+    await db.fasts.add({ id: 'f3', start: 2.1e12, end: null, goalHours: 12 })
+    await restoreBackup(backup, 'merge')
+    expect((await db.entries.toCollection().primaryKeys()).sort()).toEqual(['a', 'b', 'c', 'new'])
+    expect((await db.fasts.toArray()).filter((fast) => fast.end === null).map((fast) => fast.id)).toEqual(['f3'])
+  })
+
+  it('replaces everything', async () => {
+    const backup = parseBackup(JSON.stringify(await createBackup()))
+    await db.entries.add(entry('new', '2026-12-25'))
+    await restoreBackup(backup, 'replace')
+    expect(await db.entries.count()).toBe(3)
+  })
+
+  it('refuses damaged or foreign files with a reason', async () => {
+    const good = JSON.parse(JSON.stringify(await createBackup()))
+    const damaged = (change: (file: any) => void) => { const file = structuredClone(good); change(file); return () => parseBackup(JSON.stringify(file)) }
+    expect(() => parseBackup('{')).toThrow(BackupError)
+    expect(() => parseBackup('[]')).toThrow('keine Sicherung')
+    expect(damaged((file) => { file.app = 'other' })).toThrow('keine Sicherung')
+    expect(damaged((file) => { file.format = 99 })).toThrow('neueren Version')
+    expect(damaged((file) => { file.data.entries[1].amount = '50' })).toThrow('entries, Eintrag 2')
+    expect(damaged((file) => { file.data.entries[0].date = '2026-02-30' })).toThrow(BackupError)
+    expect(damaged((file) => { delete file.data.products[0].nutrients.salt })).toThrow(BackupError)
+    expect(damaged((file) => { file.data.fasts[0].end = null })).toThrow('laufende')
+    expect(damaged((file) => { file.data.settings[0].value.kcal = 'viel' })).toThrow(BackupError)
+  })
+
+  it('leaves the device unchanged if an import fails half way', async () => {
+    const backup = await createBackup()
+    backup.data.settings = [{ value: 1 }]
+    await expect(restoreBackup(backup, 'replace')).rejects.toThrow()
+    expect(await db.entries.count()).toBe(3)
+    expect((await getSetting<{ kcal: number }>('goals', { kcal: 0 })).kcal).toBe(2000)
+  })
+})

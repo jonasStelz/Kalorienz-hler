@@ -11,7 +11,7 @@ const isInstalled = () =>
 async function offlineReady(): Promise<boolean> {
   if (!('caches' in window)) return false
   // Every file the scanner and text recognition need without a connection.
-  const needed = ['zxing_reader', 'ocr/worker.min.js', 'ocr/core-simd.js', 'ocr/deu.traineddata.gz']
+  const needed = ['zxing_reader', 'ocr/worker.min.js', 'ocr/core-simd.js', 'ocr/deu.traineddata.gz', 'bls.json']
   const urls: string[] = []
   for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) urls.push(request.url)
   return needed.every((part) => urls.some((url) => url.includes(part)))

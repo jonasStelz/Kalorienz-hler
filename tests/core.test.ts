@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { expandUpcE, hasValidCheckDigit, parseCode } from '../src/core/gtin'
-import { emptyNutrients, findIssues, forAmount, parseDecimal } from '../src/core/nutrition'
+import { emptyNutrients, findIssues, parseDecimal } from '../src/core/nutrition'
+import { scale } from '../src/core/totals'
 import { mapProduct } from '../src/data/openFoodFacts'
 import { joinRows } from '../src/ocr/rows'
 import { parseLabel } from '../src/ocr/parseLabel'
@@ -42,7 +43,7 @@ const spread = { kcal: 539, fat: 30.9, carbs: 57.5, sugar: 56.3, protein: 6.3, s
 
 describe('nutrition', () => {
   it('keeps unknown values unknown', () => {
-    const result = forAmount({ ...spread, salt: null }, 50)
+    const result = scale({ ...spread, salt: null }, 'g', 50)
     expect(result.salt).toBeNull()
     expect(result.kcal).toBeCloseTo(269.5)
   })
@@ -79,6 +80,8 @@ describe('Open Food Facts mapping', () => {
     const beer = mapProduct({ quantity: '0,5 l', nutriments: { 'energy-kcal_100g': 53, fat_100g: 0, carbohydrates_100g: 4.4, proteins_100g: 0.5, alcohol_100g: 5.5 } })
     expect(findIssues(beer.nutrients, 'ml', beer)).toEqual([])
     expect(findIssues(beer.nutrients, 'ml')[0]!.text).toContain('Alkohol')
+    // Here the energy happens to look like kJ.
+    expect(findIssues({ ...beer.nutrients, kcal: 42, carbs: 2, protein: 0.5 }, 'ml')[0]!.text).toContain('Alkohol')
   })
   it('converts kJ if kcal is missing', () => {
     const p = mapProduct({ nutriments: { energy_100g: 2252, sodium_100g: 0.04 } })

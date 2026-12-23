@@ -1,0 +1,166 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { addDays, daysBetween, isDay, periodRange, shiftPeriod, toDay } from '../src/core/dates'
+import { checkFast, fastingState, formatDuration, HOUR, type Fast } from '../src/core/fasting'
+import { computeGoals, NO_GOALS, type Profile } from '../src/core/goals'
+import { findIssues, type Nutrients } from '../src/core/nutrition'
+import { normalise, search } from '../src/core/search'
+import { axis, goalFor, series } from '../src/core/stats'
+import { addUp, perPortion, scale } from '../src/core/totals'
+import { emptyDay } from '../src/data/days'
+
+const oats: Nutrients = { kcal: 370, fat: 7, carbs: 59, sugar: 0.7, protein: 13.5, salt: 0.02 }
+
+describe('amounts', () => {
+  it('scales g, ml and portions', () => {
+    expect(scale(oats, 'g', 40).kcal).toBeCloseTo(148)
+    expect(scale(oats, 'ml', 250).protein).toBeCloseTo(33.75)
+    expect(scale(oats, 'portion', 1.5).kcal).toBeCloseTo(555)
+  })
+  it('marks sums with unknown parts instead of counting them as 0', () => {
+    const totals = addUp([oats, { ...oats, salt: null }])
+    expect(totals.salt).toEqual({ value: 0.02, partial: true })
+    expect(totals.kcal).toEqual({ value: 740, partial: false })
+  })
+  it('computes a recipe per portion', () => {
+    const item = (unit: 'g' | 'ml', amount: number, per: Nutrients) => ({ key: 'x', name: 'x', unit, amount, per })
+    const milk: Nutrients = { kcal: 64, fat: 3.5, carbs: 4.8, sugar: 4.8, protein: 3.4, salt: null }
+    const per = perPortion([item('g', 100, oats), item('ml', 500, milk)], 2)
+    expect(per.kcal).toBeCloseTo((370 + 320) / 2)
+    expect(per.sugar).toBeCloseTo((0.7 + 24) / 2)
+    expect(per.salt).toBeNull()
+    expect(perPortion([], 2).kcal).toBeNull()
+  })
+})
+
+describe('dates', () => {
+  it('counts days over clock changes, months and leap years', () => {
+    expect(addDays('2026-03-28', 2)).toBe('2026-03-30')
+    expect(addDays('2026-10-25', 1)).toBe('2026-10-26')
+    expect(addDays('2028-02-28', 1)).toBe('2028-02-29')
+    expect(addDays('2027-01-01', -1)).toBe('2026-12-31')
+    expect(daysBetween('2026-10-24', '2026-10-27')).toHaveLength(4)
+    expect(daysBetween('2028-01-01', '2028-12-31')).toHaveLength(366)
+  })
+  it('finds periods, weeks start on Monday', () => {
+    expect(periodRange('week', '2026-12-27')).toEqual(['2026-12-21', '2026-12-27'])
+    expect(periodRange('week', '2027-01-01')).toEqual(['2026-12-28', '2027-01-03'])
+    expect(periodRange('month', '2028-02-10')).toEqual(['2028-02-01', '2028-02-29'])
+    expect(periodRange('month', shiftPeriod('month', '2026-03-31', -1))).toEqual(['2026-02-01', '2026-02-28'])
+  })
+  it('rejects days that do not exist', () => {
+    expect(isDay('2026-02-29')).toBe(false)
+    expect(isDay('2028-02-29')).toBe(true)
+    expect(isDay(20260101)).toBe(false)
+  })
+  it('uses the local day, not UTC', () => {
+    expect(process.env.TZ).toBe('Europe/Vienna')
+    expect(toDay(Date.UTC(2026, 6, 1, 22, 30))).toBe('2026-07-02')
+  })
+})
+
+describe('goals', () => {
+  const profile: Profile = { sex: 'm', birthYear: 1996, heightCm: 180, weightKg: 80, pal: 1.6, weeklyKg: 0, fatPercent: 30, carbsPercent: 50, proteinPercent: 20 }
+  const compute = (change: Partial<Profile>) => computeGoals({ ...profile, ...change }, 2026, { ...NO_GOALS, water: 2000 })
+  it('matches Mifflin-St Jeor by hand', () => {
+    // 10*80 + 6.25*180 - 5*30 + 5 = 1780; * 1.6 = 2848
+    const result = compute({})
+    expect(result).toMatchObject({ resting: 1780, goals: { kcal: 2850, water: 2000, fat: 95, carbs: 356, protein: 143 } })
+    // 10*60 + 6.25*165 - 5*30 - 161 = 1320.25
+    expect(compute({ sex: 'f', heightCm: 165, weightKg: 60 })).toMatchObject({ resting: 1320.25 })
+  })
+  it('subtracts 550 kcal per day for 0.5 kg per week', () => {
+    expect(compute({ weeklyKg: -0.5 })).toMatchObject({ goals: { kcal: 2300 } })
+  })
+  it('does not go below the floor and refuses unsafe cases', () => {
+    expect(compute({ sex: 'f', heightCm: 155, weightKg: 50, pal: 1.2, weeklyKg: -0.5 })).toMatchObject({ goals: { kcal: 1200 } })
+    expect(compute({ birthYear: 2010 })).toHaveProperty('error')
+    expect(compute({ weightKg: 55, weeklyKg: -0.5 })).toHaveProperty('error')
+    expect(compute({ fatPercent: 40 })).toHaveProperty('error')
+  })
+})
+
+describe('fasting', () => {
+  const now = Date.UTC(2026, 11, 23, 12)
+  const plan = { fastHours: 16, eatHours: 8 }
+  const fast = (id: string, from: number, to: number | null): Fast => ({ id, start: now + from * HOUR, end: to === null ? null : now + to * HOUR, goalHours: 16 })
+  it('derives the state from stored times only', () => {
+    expect(fastingState(fast('a', -4, null), undefined, plan, now)).toMatchObject({ phase: 'fasting', elapsed: 4 * HOUR, progress: 0.25, reached: false })
+    expect(fastingState(fast('a', -17, null), undefined, plan, now)).toMatchObject({ reached: true, progress: 1 })
+    expect(fastingState(undefined, fast('a', -20, -3), plan, now)).toMatchObject({ phase: 'eating', until: now + 5 * HOUR, over: false })
+    expect(fastingState(undefined, fast('a', -20, -9), plan, now)).toMatchObject({ phase: 'eating', over: true })
+    expect(fastingState(undefined, fast('a', -60, -40), plan, now)).toEqual({ phase: 'idle' })
+  })
+  it('refuses impossible and overlapping times', () => {
+    expect(checkFast(fast('a', -4, null), [fast('b', -30, -10)], now)).toBeNull()
+    expect(checkFast(fast('a', -4, null), [fast('b', -5, null)], now)).toContain('überschneidet')
+    expect(checkFast(fast('a', -12, -6), [fast('b', -30, -10)], now)).toContain('überschneidet')
+    expect(checkFast(fast('a', -12, -6), [fast('a', -30, -10)], now)).toBeNull()
+    expect(checkFast(fast('a', 1, null), [], now)).toContain('Zukunft')
+    expect(checkFast(fast('a', -4, -5), [], now)).toContain('Ende')
+    expect(checkFast({ ...fast('a', -4, null), start: NaN }, [], now)).toContain('vollständig')
+  })
+  it('formats durations beyond a day', () => {
+    expect(formatDuration(25 * HOUR + 61_000, true)).toBe('25:01:01')
+    expect(formatDuration(16.5 * HOUR)).toBe('16 h 30 min')
+  })
+})
+
+describe('evaluation', () => {
+  const eaten = (kcal: number | null) => {
+    const day = emptyDay()
+    day.entries = [{ id: '1', date: '', meal: 'lunch', key: 'x', name: 'x', unit: 'g', amount: 100, per: { ...oats, kcal }, createdAt: 0 }]
+    day.totals = addUp([{ ...oats, kcal }])
+    return day
+  }
+  it('leaves out days without entries and marks lower bounds', () => {
+    const days = new Map([['2026-12-21', eaten(2000)], ['2026-12-23', eaten(null)]])
+    const { points } = series('kcal', 'week', '2026-12-23', days, [], toDay)
+    expect(points).toHaveLength(7)
+    expect(points.map((point) => point.value)).toEqual([2000, null, 0, null, null, null, null])
+    expect(points[2]!.partial).toBe(true)
+  })
+  it('averages months of a year over recorded days', () => {
+    const days = new Map([['2026-02-01', eaten(1000)], ['2026-02-20', eaten(3000)]])
+    const { points, daily } = series('kcal', 'year', '2026-05-05', days, [], toDay)
+    expect(points).toHaveLength(12)
+    expect(points[1]!.value).toBe(2000)
+    expect(points[2]!.value).toBeNull()
+    expect(daily).toHaveLength(365)
+  })
+  it('has no single energy goal if activities are added', () => {
+    expect(goalFor('kcal', { ...NO_GOALS, kcal: 2000 })).toBe(2000)
+    expect(goalFor('kcal', { ...NO_GOALS, kcal: 2000, addActivity: true })).toBeNull()
+  })
+  it('makes clean axis steps that cover the range', () => {
+    expect(axis(0, 2150)).toEqual([0, 1000, 2000, 3000])
+    for (const [low, high] of [[78.2, 80.1], [0, 0.4], [80, 80], [0, 14321]] as const) {
+      const ticks = axis(low, high)
+      expect(ticks[0]).toBeLessThanOrEqual(low)
+      expect(ticks.at(-1)).toBeGreaterThanOrEqual(high)
+      expect(ticks.length).toBeLessThan(7)
+    }
+  })
+})
+
+describe('built-in foods', () => {
+  const rows = JSON.parse(readFileSync('public/bls.json', 'utf8')) as [string, string, ...(number | null)[]][]
+  const items = rows.map((row) => ({ row, text: normalise(row[1]) }))
+  const first = (query: string, count = 5) => search(items, (item) => item.text, query, count).map((item) => item.row[1])
+  it('has complete rows and unique codes', () => {
+    expect(rows).toHaveLength(7140)
+    expect(new Set(rows.map((row) => row[0])).size).toBe(7140)
+    for (const row of rows) for (const value of row.slice(2)) expect(value === null || (typeof value === 'number' && value >= 0)).toBe(true)
+  })
+  it('contains plausible energy values', () => {
+    // Group P and rum pot contain alcohol, whose energy is not in the macros.
+    const bad = rows.filter(([code, name, kcal, fat, carbs, sugar, protein, salt]) => !code.startsWith('P') && name !== 'Rumtopf' && findIssues({ kcal, fat, carbs, sugar, protein, salt } as Nutrients, 'g').some((issue) => issue.text.includes('kJ')))
+    expect(bad.map((row) => row[1])).toEqual([])
+  })
+  it('finds everyday foods, also without umlauts', () => {
+    for (const [query, wanted] of [['apfel', 'Apfel'], ['banane', 'Banane'], ['möhre', 'Möhre'], ['moehre', 'Möhre'], ['kartoffel gekocht', 'Kartoffel'], ['hühnerei', 'Hühnerei'], ['reis', 'Reis'], ['käse', 'äse']] as const)
+      expect(first(query).join(' | '), query).toContain(wanted)
+    expect(first('x')).toEqual([])
+    expect(first('qqqq')).toEqual([])
+  })
+})

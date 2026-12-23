@@ -16,15 +16,6 @@ export const emptyNutrients = (): Nutrients =>
 
 export const missingNutrients = (n: Nutrients): Nutrient[] => NUTRIENTS.filter((key) => n[key] === null)
 
-export function forAmount(per100: Nutrients, amount: number): Nutrients {
-  const out = emptyNutrients()
-  for (const key of NUTRIENTS) {
-    const value = per100[key]
-    out[key] = value === null ? null : (value * amount) / 100
-  }
-  return out
-}
-
 /** Energy sources outside the six main values. They are optional and only refine the energy check. */
 export interface Extras { /** Percent by volume. */ alcohol?: number | null; /** g per 100 g or ml. */ fiber?: number | null }
 
@@ -57,9 +48,11 @@ export function findIssues(n: Nutrients, basis: Basis, extras: Extras = {}): Iss
 
   const expected = kcalFromMacros(n, extras)
   if (n.kcal !== null) {
+    // Beer without its alcohol content looks just like a kJ value: 42 kcal, but 10 kcal from macros.
+    const drinkHint = basis === 'ml' && extras.alcohol == null ? ' Enthält das Getränk Alkohol, kann der Wert stimmen. Trage dann den Alkoholgehalt ein.' : ''
     const swapped = expected !== null && expected > 5 && Math.abs(n.kcal / expected / KJ_PER_KCAL - 1) < 0.12
     if (swapped) {
-      issues.push({ fields: ['kcal'], text: `Energie sieht nach kJ statt kcal aus. Aus den Makros ergeben sich etwa ${fmt(expected)} kcal.` })
+      issues.push({ fields: ['kcal'], text: `Energie sieht nach kJ statt kcal aus. Aus den Makros ergeben sich etwa ${fmt(expected)} kcal.${drinkHint}` })
     } else if (n.kcal > 905) {
       issues.push({ fields: ['kcal'], text: 'Energie: mehr als 900 kcal je 100 g ist nicht möglich. Vielleicht ist es der kJ-Wert.' })
     } else if (expected !== null) {

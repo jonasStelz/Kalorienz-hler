@@ -1,0 +1,82 @@
+export interface Goals {
+  kcal: number | null
+  fat: number | null
+  carbs: number | null
+  protein: number | null
+  /** ml per day */
+  water: number | null
+  /** Adds the energy of recorded activities to the daily goal. */
+  addActivity: boolean
+}
+
+export const NO_GOALS: Goals = { kcal: null, fat: null, carbs: null, protein: null, water: null, addActivity: false }
+
+export interface Profile {
+  sex: 'f' | 'm'
+  birthYear: number
+  heightCm: number
+  weightKg: number
+  /** Physical activity level, total divided by resting energy. */
+  pal: number
+  /** Wanted weight change in kg per week, negative for losing. */
+  weeklyKg: number
+  /** Share of energy in percent; they add up to 100. */
+  fatPercent: number
+  carbsPercent: number
+  proteinPercent: number
+}
+
+export const PAL_LEVELS: [number, string][] = [
+  [1.2, 'Fast nur sitzend oder liegend'],
+  [1.4, 'Sitzend, wenig Bewegung in der Freizeit'],
+  [1.6, 'Sitzend, dazwischen gehend oder stehend'],
+  [1.8, 'Überwiegend gehend oder stehend'],
+  [2.0, 'Körperlich schwere Arbeit oder viel Sport'],
+]
+/** Common approximation for the energy in 1 kg of body weight. */
+export const KCAL_PER_KG = 7700
+export const MIN_KCAL = { f: 1200, m: 1500 }
+
+export interface GoalResult {
+  resting: number
+  total: number
+  goals: Goals
+  notes: string[]
+}
+
+/** Mifflin-St Jeor (1990), valid for adults. Returns a reason instead if it must not be used. */
+export function computeGoals(profile: Profile, year: number, previous: Goals): GoalResult | { error: string } {
+  const { sex, heightCm, weightKg, pal, weeklyKg, fatPercent, carbsPercent, proteinPercent } = profile
+  const age = year - profile.birthYear
+  if (!(age >= 18 && age <= 110)) return { error: 'Die Formel gilt nur für Erwachsene. Bitte setze die Ziele selbst, unter 18 Jahren am besten mit ärztlichem Rat.' }
+  if (!(heightCm >= 120 && heightCm <= 230)) return { error: 'Bitte eine Größe zwischen 120 und 230 cm eingeben.' }
+  if (!(weightKg >= 30 && weightKg <= 350)) return { error: 'Bitte ein Gewicht zwischen 30 und 350 kg eingeben.' }
+  if (!(pal >= 1 && pal <= 2.6)) return { error: 'Bitte eine Aktivität wählen.' }
+  if (!(weeklyKg >= -1 && weeklyKg <= 1)) return { error: 'Bitte höchstens 1 kg pro Woche eingeben.' }
+  if (Math.abs(fatPercent + carbsPercent + proteinPercent - 100) > 0.01 || Math.min(fatPercent, carbsPercent, proteinPercent) < 0)
+    return { error: 'Die Anteile von Fett, Kohlenhydraten und Eiweiß müssen zusammen 100 % ergeben.' }
+  const bmi = weightKg / (heightCm / 100) ** 2
+  if (bmi < 18.5 && weeklyKg < 0) return { error: 'Dein Gewicht liegt schon im Untergewicht (BMI unter 18,5). Ein Ziel zum Abnehmen wird deshalb nicht berechnet.' }
+
+  const resting = 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'm' ? 5 : -161)
+  const total = resting * pal
+  const wanted = total + (weeklyKg * KCAL_PER_KG) / 7
+  const notes: string[] = []
+  let kcal = wanted
+  if (kcal < MIN_KCAL[sex]) {
+    kcal = MIN_KCAL[sex]
+    notes.push(`Rechnerisch wären es ${Math.round(wanted)} kcal. Weniger als ${kcal} kcal am Tag schlägt die App nicht vor, du nimmst also langsamer ab als gewählt.`)
+  } else if (kcal < resting) {
+    notes.push('Das Ziel liegt unter deinem Ruheumsatz. Ein kleineres Wochenziel ist auf Dauer leichter durchzuhalten.')
+  }
+  kcal = Math.round(kcal / 10) * 10
+  return {
+    resting, total, notes,
+    goals: {
+      ...previous, kcal,
+      fat: Math.round((kcal * fatPercent) / 100 / 9),
+      carbs: Math.round((kcal * carbsPercent) / 100 / 4),
+      protein: Math.round((kcal * proteinPercent) / 100 / 4),
+    },
+  }
+}

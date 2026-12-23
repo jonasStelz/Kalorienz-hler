@@ -1,6 +1,6 @@
 import { findIssues, NUTRIENT_LABELS, NUTRIENTS, parseDecimal, type Basis, type Nutrient, type Nutrients } from '../core/nutrition'
 import { db, type Product } from '../data/db'
-import { formatNumber, h } from './dom'
+import { h, toInput } from './dom'
 import { header, issueBox } from './labels'
 import { back, type View } from './router'
 
@@ -11,12 +11,12 @@ export interface Draft extends Product {
 }
 
 /** Every value is confirmed or corrected here before it is stored. */
-export function editView(draft: Draft, onSaved: () => void): View {
+export function editView(draft: Draft, onSaved: () => void, title = 'Werte bestätigen'): View {
   const inputs = {} as Record<Nutrient, HTMLInputElement>
   let basis: Basis = draft.basis
   const alcohol = h('input', {
     id: 'alcohol', inputMode: 'decimal', autocomplete: 'off', placeholder: 'keiner', oninput: () => refresh(),
-    value: draft.alcohol ? formatNumber(draft.alcohol, 1) : '',
+    value: draft.alcohol ? toInput(draft.alcohol, 1) : '',
   })
   const alcoholField = h('div', { className: 'field', hidden: basis !== 'ml' },
     h('label', { htmlFor: 'alcohol' }, 'Alkohol', h('small', {}, 'nur bei Bier, Wein und Ähnlichem')), alcohol, h('span', {}, '% vol'))
@@ -50,7 +50,7 @@ export function editView(draft: Draft, onSaved: () => void): View {
     const value = draft.nutrients[key]
     inputs[key] = h('input', {
       id: key, inputMode: 'decimal', autocomplete: 'off', placeholder: 'unbekannt', oninput: refresh,
-      value: value === null ? '' : formatNumber(value, 3).replace(/\./g, ''),
+      value: toInput(value),
     })
     const check = draft.check?.includes(key)
     return h('div', { className: `field${check ? ' check' : ''}` },
@@ -85,7 +85,7 @@ export function editView(draft: Draft, onSaved: () => void): View {
 
   refresh()
   return {
-    element: h('main', {}, header('Werte bestätigen', back),
+    element: h('main', {}, header(title, back),
       draft.hint && h('p', { className: 'notice' }, draft.hint),
       h('form', { onsubmit: (event: Event) => void save(event), noValidate: true },
         h('div', { className: 'text-field' }, h('label', { htmlFor: 'name' }, 'Name'), name),

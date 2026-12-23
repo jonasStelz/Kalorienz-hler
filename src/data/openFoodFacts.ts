@@ -1,7 +1,8 @@
+import type { Portion } from './db'
 import { emptyNutrients, KJ_PER_KCAL, type Basis, type Nutrients } from '../core/nutrition'
 
 const ENDPOINT = 'https://world.openfoodfacts.org/api/v2/product/'
-const FIELDS = 'code,product_name,product_name_de,generic_name_de,brands,quantity,product_quantity_unit,categories_tags,nutriments'
+const FIELDS = 'code,product_name,product_name_de,generic_name_de,brands,quantity,product_quantity,product_quantity_unit,serving_quantity,serving_quantity_unit,categories_tags,nutriments'
 const TIMEOUT_MS = 10_000
 /** Documented limit: 15 product reads per minute and IP. One is kept in reserve. */
 const MAX_PER_MINUTE = 14
@@ -16,6 +17,7 @@ export interface OnlineProduct {
   nutrients: Nutrients
   alcohol: number | null
   fiber: number | null
+  portions: Portion[]
   /** Things the person should know about how the values were derived. */
   notes: string[]
 }
@@ -50,6 +52,17 @@ function findBasis(raw: Record<string, unknown>): { basis: Basis; note?: string 
   if (categories.includes('en:beverages') && !categories.some((tag) => DRY_DRINK.test(tag)))
     return { basis: 'ml', note: 'Als Getränk eingestuft, daher in ml. Die Quelle nennt keine Packungsgröße.' }
   return { basis: 'g', note: 'Die Quelle nennt keine Packungsgröße. Bitte prüfen, ob g oder ml gemeint ist.' }
+}
+
+/** Serving and pack size, as far as they are given in the unit of the nutrition values. */
+function findPortions(raw: Record<string, unknown>, basis: Basis): Portion[] {
+  const portions: Portion[] = []
+  for (const [label, id] of [['Portion', 'serving_quantity'], ['Packung', 'product_quantity']] as const) {
+    const amount = num(raw[id])
+    const unit = str(raw[`${id}_unit`]).toLowerCase()
+    if (amount !== null && amount > 0 && amount <= 5000 && unit === basis) portions.push({ label, amount })
+  }
+  return portions
 }
 
 /** Maps a v2 product to our model. Only this function knows Open Food Facts field names. */
@@ -96,6 +109,7 @@ export function mapProduct(raw: Record<string, unknown>): OnlineProduct {
     // Always in % vol, whatever the field name suggests.
     alcohol: alcohol !== null && alcohol >= 0 && alcohol <= 100 ? alcohol : null,
     fiber: per100('fiber'),
+    portions: findPortions(raw, basis),
     notes,
   }
 }

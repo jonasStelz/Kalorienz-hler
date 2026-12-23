@@ -2,19 +2,19 @@
 from PIL import Image, ImageDraw
 
 S = 2048
-PLUM, LIME, INK = "#4a1f4f", "#d9e021", "#4a1f4f"
+GREEN, BREAD = "#1f7a45", "#f1f6f1"
 
 def draw(scale: float) -> Image.Image:
-    img = Image.new("RGB", (S, S), PLUM)
+    img = Image.new("RGB", (S, S), GREEN)
     d = ImageDraw.Draw(img)
     def box(x0, y0, x1, y1):
         return [S / 2 + (v - 0.5) * S * scale for v in (x0, y0, x1, y1)]
-    d.ellipse(box(0.10, 0.12, 0.56, 0.54), fill=LIME)
-    d.ellipse(box(0.44, 0.12, 0.90, 0.54), fill=LIME)
-    d.rounded_rectangle(box(0.17, 0.26, 0.83, 0.88), radius=0.07 * S * scale, fill=LIME)
+    d.ellipse(box(0.10, 0.12, 0.56, 0.54), fill=BREAD)
+    d.ellipse(box(0.44, 0.12, 0.90, 0.54), fill=BREAD)
+    d.rounded_rectangle(box(0.17, 0.26, 0.83, 0.88), radius=0.07 * S * scale, fill=BREAD)
     x = 0.27
     for width in (0.05, 0.025, 0.07, 0.025, 0.05, 0.03):
-        d.rectangle(box(x, 0.36, x + width, 0.76), fill=INK)
+        d.rectangle(box(x, 0.36, x + width, 0.76), fill=GREEN)
         x += width + 0.042
     return img
 
