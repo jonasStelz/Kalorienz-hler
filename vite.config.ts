@@ -1,0 +1,61 @@
+import { defineConfig, type Plugin } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
+import pkg from './package.json' with { type: 'json' }
+
+// Production-only policy: the page may talk to its own origin and Open Food Facts, nothing else.
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "worker-src 'self'",
+  "connect-src 'self' https://world.openfoodfacts.org",
+  "img-src 'self' blob: data:",
+  "media-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+
+const cspPlugin: Plugin = {
+  name: 'inject-csp',
+  apply: 'build',
+  transformIndexHtml: () => [
+    { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' },
+  ],
+}
+
+export default defineConfig({
+  // Relative base: works under any GitHub Pages path without configuration.
+  base: './',
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  build: { target: ['es2022', 'safari16.4', 'chrome100'], assetsInlineLimit: 0 },
+  plugins: [
+    cspPlugin,
+    VitePWA({
+      registerType: 'prompt',
+      includeAssets: ['icons/*.png'],
+      manifest: {
+        id: './',
+        name: 'Krume',
+        short_name: 'Krume',
+        description: 'Kalorien und Fasten, alle Daten bleiben am Gerät.',
+        lang: 'de',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#f4f2f7',
+        theme_color: '#4a1f4f',
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,wasm,gz,png,webmanifest}'],
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
+})
