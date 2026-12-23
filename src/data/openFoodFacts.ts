@@ -7,7 +7,7 @@ const TIMEOUT_MS = 10_000
 const MAX_PER_MINUTE = 14
 
 /** Browsers forbid setting User-Agent. The server accepts X-User-Agent for web apps instead. */
-export const CLIENT_ID = `Krume/${__APP_VERSION__}`
+export const CLIENT_ID = `Kalorientracker/${__APP_VERSION__}`
 
 export interface OnlineProduct {
   name: string

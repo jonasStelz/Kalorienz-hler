@@ -35,8 +35,8 @@ export default defineConfig({
       includeAssets: ['icons/*.png'],
       manifest: {
         id: './',
-        name: 'Krume',
-        short_name: 'Krume',
+        name: 'Kalorientracker',
+        short_name: 'Kalorientracker',
         description: 'Kalorien und Fasten, alle Daten bleiben am Gerät.',
         lang: 'de',
         start_url: './',

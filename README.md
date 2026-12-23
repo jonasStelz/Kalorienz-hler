@@ -1,4 +1,4 @@
-# Krume
+# Kalorientracker
 
 Installable calorie and fasting PWA for Android and iOS. All entries stay on the device.
 Current state: step 1, scan prototype.

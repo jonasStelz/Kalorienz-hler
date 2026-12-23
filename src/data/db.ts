@@ -22,6 +22,7 @@ export interface Product {
 /** Prototype-only log that can be copied into a test report. */
 export interface LogEntry { id: number; at: number; text: string }
 
+// The database keeps the app's first working title: renaming it would lose stored entries.
 export const db = new Dexie('krume') as Dexie & {
   products: EntityTable<Product, 'code'>
   log: EntityTable<LogEntry, 'id'>

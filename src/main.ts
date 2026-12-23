@@ -92,7 +92,7 @@ async function homeView(): Promise<View> {
     open(() => showProduct(parsed.key))
   }
   return {
-    element: h('main', {}, header('Krume'),
+    element: h('main', {}, header('Kalorientracker'),
       h('button', { type: 'button', className: 'primary scan-button', onclick: () => open(() => scanView((hit) => replace(() => showProduct(hit.key)))) }, 'Strichcode scannen'),
       h('form', { className: 'code-form', onsubmit: submit, noValidate: true },
         h('label', { htmlFor: 'code' }, 'Nummer eintippen'), h('div', { className: 'row' }, number, h('button', { type: 'submit' }, 'Suchen')), error),
