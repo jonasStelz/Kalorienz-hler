@@ -14,6 +14,12 @@ export interface Draft extends Product {
 export function editView(draft: Draft, onSaved: () => void): View {
   const inputs = {} as Record<Nutrient, HTMLInputElement>
   let basis: Basis = draft.basis
+  const alcohol = h('input', {
+    id: 'alcohol', inputMode: 'decimal', autocomplete: 'off', placeholder: 'keiner', oninput: () => refresh(),
+    value: draft.alcohol ? formatNumber(draft.alcohol, 1) : '',
+  })
+  const alcoholField = h('div', { className: 'field', hidden: basis !== 'ml' },
+    h('label', { htmlFor: 'alcohol' }, 'Alkohol', h('small', {}, 'nur bei Bier, Wein und Ähnlichem')), alcohol, h('span', {}, '% vol'))
   const problems = h('div')
   const error = h('p', { className: 'error', role: 'alert' })
   const name = h('input', { id: 'name', value: draft.name, autocomplete: 'off', required: true })
@@ -29,11 +35,15 @@ export function editView(draft: Draft, onSaved: () => void): View {
       if (bad) valid = false
       values[key] = value
     }
-    return valid ? values : null
+    const badAlcohol = Number.isNaN(parseDecimal(alcohol.value)) || (parseDecimal(alcohol.value) ?? 0) > 100
+    alcohol.setAttribute('aria-invalid', String(badAlcohol))
+    return valid && !badAlcohol ? values : null
   }
+  const extras = () => ({ alcohol: basis === 'ml' ? parseDecimal(alcohol.value) : null, fiber: draft.fiber ?? null })
   const refresh = () => {
+    alcoholField.hidden = basis !== 'ml'
     const values = readForm()
-    problems.replaceChildren(...[values && issueBox(findIssues(values, basis))].filter((node) => node !== null))
+    problems.replaceChildren(...[values && issueBox(findIssues(values, basis, extras()))].filter((node) => node !== null))
   }
 
   const fields = NUTRIENTS.map((key) => {
@@ -66,7 +76,7 @@ export function editView(draft: Draft, onSaved: () => void): View {
     if (!name.value.trim()) { error.textContent = 'Bitte einen Namen eingeben.'; return name.focus() }
     const { check: _check, hint: _hint, ...product } = draft
     try {
-      await db.products.put({ ...product, name: name.value.trim(), brand: brand.value.trim(), basis, nutrients, edited: true, notes: [], savedAt: Date.now() })
+      await db.products.put({ ...product, name: name.value.trim(), brand: brand.value.trim(), basis, nutrients, ...extras(), edited: true, notes: [], savedAt: Date.now() })
     } catch (reason) {
       return void (error.textContent = `Speichern fehlgeschlagen: ${String(reason)}`)
     }
@@ -80,7 +90,7 @@ export function editView(draft: Draft, onSaved: () => void): View {
       h('form', { onsubmit: (event: Event) => void save(event), noValidate: true },
         h('div', { className: 'text-field' }, h('label', { htmlFor: 'name' }, 'Name'), name),
         h('div', { className: 'text-field' }, h('label', { htmlFor: 'brand' }, 'Marke (freiwillig)'), brand),
-        basisChoice, ...fields, kj, problems,
+        basisChoice, ...fields, alcoholField, kj, problems,
         h('p', { className: 'muted' }, 'Leere Felder werden als „unbekannt“ gespeichert, nicht als 0.'),
         error, h('button', { className: 'primary', type: 'submit' }, 'Bestätigen und speichern'))),
   }

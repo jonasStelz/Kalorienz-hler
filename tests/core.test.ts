@@ -68,6 +68,18 @@ describe('Open Food Facts mapping', () => {
     expect(p.nutrients).toEqual({ ...emptyNutrients(), kcal: 0 })
     expect(p.basis).toBe('ml')
   })
+  it('recognises drinks without a package size', () => {
+    const drink = (...tags: string[]) => mapProduct({ categories_tags: ['en:beverages', ...tags] })
+    expect(drink()).toMatchObject({ basis: 'ml', nutrients: emptyNutrients() })
+    expect(drink('en:instant-beverages').basis).toBe('g')
+    expect(mapProduct({ quantity: '500 g', categories_tags: ['en:beverages'] }).basis).toBe('g')
+    expect(mapProduct({}).basis).toBe('g')
+  })
+  it('does not flag beer once the alcohol is known', () => {
+    const beer = mapProduct({ quantity: '0,5 l', nutriments: { 'energy-kcal_100g': 53, fat_100g: 0, carbohydrates_100g: 4.4, proteins_100g: 0.5, alcohol_100g: 5.5 } })
+    expect(findIssues(beer.nutrients, 'ml', beer)).toEqual([])
+    expect(findIssues(beer.nutrients, 'ml')[0]!.text).toContain('Alkohol')
+  })
   it('converts kJ if kcal is missing', () => {
     const p = mapProduct({ nutriments: { energy_100g: 2252, sodium_100g: 0.04 } })
     expect(p.nutrients.kcal).toBe(538)

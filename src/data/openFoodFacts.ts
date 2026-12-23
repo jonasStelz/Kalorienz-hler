@@ -1,7 +1,7 @@
 import { emptyNutrients, KJ_PER_KCAL, type Basis, type Nutrients } from '../core/nutrition'
 
 const ENDPOINT = 'https://world.openfoodfacts.org/api/v2/product/'
-const FIELDS = 'code,product_name,product_name_de,generic_name_de,brands,quantity,product_quantity_unit,nutriments'
+const FIELDS = 'code,product_name,product_name_de,generic_name_de,brands,quantity,product_quantity_unit,categories_tags,nutriments'
 const TIMEOUT_MS = 10_000
 /** Documented limit: 15 product reads per minute and IP. One is kept in reserve. */
 const MAX_PER_MINUTE = 14
@@ -14,6 +14,8 @@ export interface OnlineProduct {
   brand: string
   basis: Basis
   nutrients: Nutrients
+  alcohol: number | null
+  fiber: number | null
   /** Things the person should know about how the values were derived. */
   notes: string[]
 }
@@ -33,6 +35,22 @@ const num = (value: unknown): number | null => {
 }
 const str = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 const round = (value: number, digits: number) => Number(value.toFixed(digits))
+
+/** Powders and leaves are listed under beverages too, but are weighed. */
+const DRY_DRINK = /dehydrated|powder|instant|coffee|teas|tea-bags|cocoa|capsule|dilut/
+
+/** Decides between g and ml. A guess from the category is reported as such. */
+function findBasis(raw: Record<string, unknown>): { basis: Basis; note?: string } {
+  const unit = str(raw.product_quantity_unit).toLowerCase()
+  if (unit) return { basis: unit === 'ml' || unit === 'l' ? 'ml' : 'g' }
+  const quantity = str(raw.quantity)
+  if (/\d\s*(ml|cl|dl|l|liter)\b/i.test(quantity)) return { basis: 'ml' }
+  if (/\d\s*(g|kg)\b/i.test(quantity)) return { basis: 'g' }
+  const categories = (Array.isArray(raw.categories_tags) ? raw.categories_tags : []).map(String)
+  if (categories.includes('en:beverages') && !categories.some((tag) => DRY_DRINK.test(tag)))
+    return { basis: 'ml', note: 'Als Getränk eingestuft, daher in ml. Die Quelle nennt keine Packungsgröße.' }
+  return { basis: 'g', note: 'Die Quelle nennt keine Packungsgröße. Bitte prüfen, ob g oder ml gemeint ist.' }
+}
 
 /** Maps a v2 product to our model. Only this function knows Open Food Facts field names. */
 export function mapProduct(raw: Record<string, unknown>): OnlineProduct {
@@ -66,15 +84,18 @@ export function mapProduct(raw: Record<string, unknown>): OnlineProduct {
     if (sodium !== null) nutrients.salt = round(sodium * 2.5, 3)
   }
 
-  const unit = str(raw.product_quantity_unit).toLowerCase()
-  const liquid = unit ? unit === 'ml' || unit === 'l' : /\d\s*(ml|cl|dl|l|liter)\b/i.test(str(raw.quantity))
-  if (!unit && !str(raw.quantity)) notes.push('Die Quelle nennt keine Packungsgröße. Bitte prüfen, ob g oder ml gemeint ist.')
+  const { basis, note } = findBasis(raw)
+  if (note) notes.push(note)
+  const alcohol = per100('alcohol')
 
   return {
     name: str(raw.product_name_de) || str(raw.product_name) || str(raw.generic_name_de),
     brand: str(raw.brands).split(',')[0]!.trim(),
-    basis: liquid ? 'ml' : 'g',
+    basis,
     nutrients,
+    // Always in % vol, whatever the field name suggests.
+    alcohol: alcohol !== null && alcohol >= 0 && alcohol <= 100 ? alcohol : null,
+    fiber: per100('fiber'),
     notes,
   }
 }

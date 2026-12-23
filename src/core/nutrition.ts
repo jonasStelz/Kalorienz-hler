@@ -25,10 +25,16 @@ export function forAmount(per100: Nutrients, amount: number): Nutrients {
   return out
 }
 
+/** Energy sources outside the six main values. They are optional and only refine the energy check. */
+export interface Extras { /** Percent by volume. */ alcohol?: number | null; /** g per 100 g or ml. */ fiber?: number | null }
+
+/** 1 % vol in 100 ml is 0.789 g of ethanol with 7 kcal/g. */
+const KCAL_PER_PERCENT_ALCOHOL = 0.789 * 7
+
 /** Energy from macros with the EU labelling factors. null unless all three are known. */
-export function kcalFromMacros(n: Nutrients): number | null {
+export function kcalFromMacros(n: Nutrients, extras: Extras = {}): number | null {
   if (n.fat === null || n.carbs === null || n.protein === null) return null
-  return n.fat * 9 + n.carbs * 4 + n.protein * 4
+  return n.fat * 9 + n.carbs * 4 + n.protein * 4 + (extras.fiber ?? 0) * 2 + (extras.alcohol ?? 0) * KCAL_PER_PERCENT_ALCOHOL
 }
 
 export interface Issue { fields: Nutrient[]; text: string }
@@ -36,7 +42,7 @@ export interface Issue { fields: Nutrient[]; text: string }
 const fmt = (value: number) => Math.round(value).toLocaleString('de-DE')
 
 /** Marks implausible values. It never changes them. */
-export function findIssues(n: Nutrients, basis: Basis): Issue[] {
+export function findIssues(n: Nutrients, basis: Basis, extras: Extras = {}): Issue[] {
   const issues: Issue[] = []
   // 100 ml of syrup can weigh about 140 g, so ml values get more headroom.
   const maxMass = basis === 'ml' ? 140 : 100
@@ -49,7 +55,7 @@ export function findIssues(n: Nutrients, basis: Basis): Issue[] {
       issues.push({ fields: [key], text: `${NUTRIENT_LABELS[key]}: mehr als ${maxMass} g je 100 ${basis} ist nicht möglich.` })
   }
 
-  const expected = kcalFromMacros(n)
+  const expected = kcalFromMacros(n, extras)
   if (n.kcal !== null) {
     const swapped = expected !== null && expected > 5 && Math.abs(n.kcal / expected / KJ_PER_KCAL - 1) < 0.12
     if (swapped) {
@@ -60,7 +66,9 @@ export function findIssues(n: Nutrients, basis: Basis): Issue[] {
       const difference = n.kcal - expected
       if (Math.abs(difference) > Math.max(15, 0.2 * Math.max(n.kcal, expected))) {
         const reason = difference > 0
-          ? 'Bei Alkohol oder vielen Ballaststoffen kann das stimmen.'
+          ? basis === 'ml'
+            ? 'Enthält das Getränk Alkohol, trage bei den Werten auch den Alkoholgehalt ein.'
+            : 'Bei vielen Ballaststoffen oder Alkohol kann das stimmen.'
           : 'Bei Süßungsmitteln wie Erythrit kann das stimmen.'
         issues.push({ fields: ['kcal'], text: `Energie passt nicht zu den Makros: angegeben ${fmt(n.kcal)} kcal, berechnet etwa ${fmt(expected)} kcal. ${reason}` })
       }

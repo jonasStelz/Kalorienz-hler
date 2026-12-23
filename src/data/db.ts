@@ -1,9 +1,9 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Basis, Nutrients } from '../core/nutrition'
+import type { Basis, Extras, Nutrients } from '../core/nutrition'
 
 export type Source = 'off' | 'label' | 'manual'
 
-export interface Product {
+export interface Product extends Extras {
   /** 8 or 13 digits, see parseCode. */
   code: string
   name: string
