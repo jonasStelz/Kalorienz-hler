@@ -47,6 +47,7 @@ export function productView(product: Product, actions: ProductActions): View {
       h('p', { className: 'muted' }, `Quelle: ${SOURCE_LABELS[product.source]}${product.edited && product.source === 'off' ? ', von dir geändert' : ''}. Am Gerät gespeichert.`),
       h('div', { className: 'stack' },
         h('button', { type: 'button', onclick: actions.edit }, 'Werte ändern'),
+        missing.length === 0 && h('button', { type: 'button', onclick: actions.photo }, 'Tabelle fotografieren'),
         h('button', { type: 'button', className: 'quiet', onclick: actions.refresh }, product.edited ? 'Online-Werte laden (ersetzt deine Änderungen)' : 'Online-Werte neu laden'),
         h('button', { type: 'button', className: 'quiet', onclick: () => void remove() }, 'Vom Gerät löschen'))),
   }
