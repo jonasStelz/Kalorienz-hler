@@ -5,7 +5,8 @@ import { quickFoods, searchFoods, type Food } from '../data/foods'
 import { button, h } from './dom'
 import { openCode, openFood, openNewFood, openScanner } from './flow'
 import { formatNutrient, header, MEAL_LABELS, perLabel } from './labels'
-import { back, onNewDay, refresh, type View } from './router'
+import { mealPhotoView } from './mealPhotoView'
+import { back, onNewDay, open, refresh, type View } from './router'
 import type { Target } from './target'
 
 const CODE_ERRORS = {
@@ -72,6 +73,7 @@ export async function addView(target: Target): Promise<View> {
       h('form', { className: 'code-form', noValidate: true, onsubmit: (event: Event) => { event.preventDefault(); void find(); query.blur() } },
         h('label', { htmlFor: 'query' }, 'Lebensmittel suchen'), query),
       h('div', { className: 'row' }, button('Strichcode scannen', () => openScanner(target), 'primary grow'), button('Neu anlegen', () => openNewFood('', target))),
+      target.kind === 'diary' && button('Essen fotografieren', () => open(() => mealPhotoView(target))),
       results),
     leave: () => { clearTimeout(timer); run++; stopDayCheck() },
   }

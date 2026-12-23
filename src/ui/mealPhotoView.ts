@@ -1,0 +1,133 @@
+import { isDay } from '../core/dates'
+import { MAX_GRAMS, type Estimate } from '../core/estimate'
+import { emptyNutrients, findIssues, NUTRIENT_LABELS, NUTRIENTS } from '../core/nutrition'
+import { addUp, scale } from '../core/totals'
+import { db, MEALS, newId, type Entry } from '../data/db'
+import { loadImage } from '../scan/decoder'
+import { button, choice, field, h, numberInput, pickImage, readNumber, toInput } from './dom'
+import { formatTotal, header, issueBox, MEAL_LABELS } from './labels'
+import { back, backTo, open, type View } from './router'
+import type { Target } from './target'
+
+type DiaryTarget = Extract<Target, { kind: 'diary' }>
+
+const MAX_SIDE = 1280
+
+/** Takes a photo of a meal. It is only kept in memory and never stored. */
+export function mealPhotoView(target: DiaryTarget): View {
+  const status = h('p', { role: 'status' }, 'Fotografiere den ganzen Teller schräg von oben. Eine Gabel daneben hilft, die Menge zu schätzen.')
+  const load = async (file: File) => {
+    status.textContent = 'Foto wird geladen …'
+    try {
+      const image = await loadImage(file)
+      const factor = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight))
+      // Redrawing also drops the metadata of the file, such as the place it was taken.
+      const photo = h('canvas', { width: Math.round(image.naturalWidth * factor), height: Math.round(image.naturalHeight * factor) })
+      photo.getContext('2d')!.drawImage(image, 0, 0, photo.width, photo.height)
+      status.textContent = ''
+      const items: Estimate[] = []
+      open(() => estimateView(photo, items, target))
+    } catch {
+      status.textContent = 'Dieses Bild ließ sich nicht öffnen. Bitte ein anderes wählen.'
+    }
+  }
+  const camera = pickImage(true, (file) => void load(file))
+  const gallery = pickImage(false, (file) => void load(file))
+  return {
+    element: h('main', {}, header('Essen fotografieren', back), status,
+      h('div', { className: 'stack' }, button('Foto aufnehmen', () => camera.click(), 'primary'), button('Bild aus Galerie', () => gallery.click())), camera, gallery),
+  }
+}
+
+/** Every estimated food is checked and corrected here before it goes into the diary. */
+export function estimateView(photo: HTMLCanvasElement, items: Estimate[], target: DiaryTarget): View {
+  let { meal } = target
+  let saving = false
+  const list = h('div')
+  const total = h('p', { className: 'hero', 'aria-live': 'polite' })
+  const error = h('p', { className: 'error', role: 'alert' })
+  const date = h('input', { id: 'date', type: 'date', value: target.date, required: true })
+  // Reads all fields of one food again and returns the first one that is not usable.
+  const checks = new Map<Estimate, () => HTMLInputElement | null>()
+
+  const update = () => { total.replaceChildren(formatTotal('kcal', addUp(items.map((item) => scale(item.per, 'g', item.grams))).kcal), h('small', {}, ' geschätzt')) }
+
+  function card(item: Estimate, index: number): HTMLElement {
+    const id = (name: string) => `${name}-${index}`
+    const name = h('input', { id: id('name'), value: item.name, autocomplete: 'off', maxLength: 200, oninput: () => { item.name = name.value } })
+    const grams = numberInput(id('grams'), item.grams || null, { oninput: () => {
+      const value = readNumber(grams, 0.1, MAX_GRAMS)
+      if (!value) return
+      // The values belong to the amount, so they change with it.
+      item.grams = value
+      showValues()
+      update()
+    } })
+    const problems = h('div')
+    const inputs = NUTRIENTS.map((key) => {
+      const input = numberInput(id(key), null, { placeholder: 'unbekannt', oninput: () => {
+        const value = readNumber(input, 0, 50_000)
+        if (value === undefined) return
+        item.per[key] = value === null || !item.grams ? null : (value / item.grams) * 100
+        showProblems()
+        update()
+      } })
+      return [key, input] as const
+    })
+    const showProblems = () => problems.replaceChildren(...[issueBox(findIssues(item.per, 'g'))].filter((box) => box !== null))
+    const showValues = () => {
+      const values = scale(item.per, 'g', item.grams)
+      for (const [key, input] of inputs) input.value = toInput(values[key], key === 'kcal' ? 0 : key === 'salt' ? 2 : 1)
+      showProblems()
+    }
+    showValues()
+    checks.set(item, () => {
+      if (!name.value.trim()) return name
+      if (!readNumber(grams, 0.1, MAX_GRAMS)) return grams
+      return inputs.find(([, input]) => readNumber(input, 0, 50_000) === undefined)?.[1] ?? null
+    })
+    const [energy, ...others] = inputs.map(([key, input]) => field(NUTRIENT_LABELS[key], input, key === 'kcal' ? 'kcal' : 'g'))
+    return h('section', { className: 'card' },
+      h('div', { className: 'text-field' }, h('label', { htmlFor: id('name') }, 'Speise'), name),
+      field('Menge', grams, 'g'), energy!,
+      h('details', {}, h('summary', {}, 'Weitere Nährwerte'), ...others), problems,
+      button('Entfernen', () => { items.splice(items.indexOf(item), 1); show() }, 'quiet'))
+  }
+
+  function show(): void {
+    checks.clear()
+    list.replaceChildren(...items.map(card))
+    update()
+  }
+  if (items.length === 0) items.push({ name: '', grams: 0, per: emptyNutrients() })
+  show()
+
+  const save = async () => {
+    if (saving) return
+    if (items.length === 0) return void (error.textContent = 'Bitte mindestens eine Speise eintragen.')
+    for (const item of items) {
+      const wrong = checks.get(item)!()
+      if (!wrong) continue
+      error.textContent = 'Bitte bei jeder Speise Name und Menge prüfen.'
+      wrong.closest('details')?.setAttribute('open', '')
+      return wrong.focus()
+    }
+    if (!isDay(date.value)) return date.focus()
+    saving = true
+    const now = Date.now()
+    await db.entries.bulkAdd(items.map((item, index): Entry => ({
+      id: newId(), date: date.value, meal, key: `photo:${newId()}`, name: item.name.trim(), unit: 'g', amount: item.grams, per: item.per, createdAt: now + index, estimated: true,
+    })))
+    backTo(target.depth)
+  }
+
+  photo.className = 'meal-photo'
+  return {
+    element: h('main', {}, header('Schätzung prüfen', back), photo, total,
+      h('p', { className: 'notice warn' }, 'Mengen, Öl und Soßen sind auf einem Foto schwer zu erkennen. Vergleiche jede Speise und korrigiere sie.'),
+      list, button('Speise hinzufügen', () => { items.push({ name: '', grams: 0, per: emptyNutrients() }); show() }),
+      choice('Mahlzeit', MEALS.map((key) => [key, MEAL_LABELS[key]]), meal, (value) => { meal = value }),
+      h('div', { className: 'date-row' }, h('label', { htmlFor: 'date' }, 'Tag'), date),
+      error, h('div', { className: 'stack' }, button('Ins Tagebuch', () => void save(), 'primary'))),
+  }
+}

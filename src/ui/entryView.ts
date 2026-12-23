@@ -28,7 +28,7 @@ export async function entryView(id: string): Promise<View> {
   }, 'primary')
   update()
   return {
-    element: h('main', {}, header(entry.name, back),
+    element: h('main', {}, header(entry.name, back), entry.estimated && h('p', { className: 'muted' }, 'Nach einem Foto geschätzt.'),
       h('section', { className: 'amount' }, h('label', { htmlFor: 'amount' }, 'Menge'),
         h('div', { className: 'amount-row' }, amount, h('span', {}, entry.unit === 'portion' ? 'Portionen' : entry.unit)), result,
         choice('Mahlzeit', MEALS.map((key) => [key, MEAL_LABELS[key]]), meal, (value) => { meal = value }),

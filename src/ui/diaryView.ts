@@ -63,7 +63,7 @@ export async function diaryView(): Promise<View> {
         } }, '+')),
       entries.length > 0 && h('ul', { className: 'products' }, ...entries.map((entry, index) => h('li', {},
         h('button', { type: 'button', onclick: () => open(() => entryView(entry.id)) },
-          h('span', {}, entry.name, h('small', {}, formatAmount(entry.amount, entry.unit))),
+          h('span', {}, entry.name, h('small', {}, formatAmount(entry.amount, entry.unit) + (entry.estimated ? ', geschätzt' : ''))),
           h('span', { className: 'kcal' }, formatNutrient('kcal', kcal[index]!)))))))
   })
 

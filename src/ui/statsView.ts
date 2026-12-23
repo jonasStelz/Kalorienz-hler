@@ -42,7 +42,7 @@ export async function statsView(): Promise<View> {
       data.entries.length === 0 ? h('p', { className: 'muted' }, `${dayTitle(day)} ist nichts gegessen eingetragen.`) : h('section', { className: 'card' },
         totalsTable('Gegessen', data.totals),
         energy > 0 && !carbs.partial && !protein.partial && !fat.partial && h('p', {}, `Energie aus Kohlenhydraten ${formatNumber((carbs.value * 400) / energy, 0)} %, Eiweiß ${formatNumber((protein.value * 400) / energy, 0)} %, Fett ${formatNumber((fat.value * 900) / energy, 0)} %.`),
-        h('ul', {}, ...data.entries.map((entry) => h('li', {}, `${MEAL_LABELS[entry.meal]}: ${entry.name}, ${formatAmount(entry.amount, entry.unit)}`)))),
+        h('ul', {}, ...data.entries.map((entry) => h('li', {}, `${MEAL_LABELS[entry.meal]}: ${entry.name}, ${formatAmount(entry.amount, entry.unit)}${entry.estimated ? ', geschätzt' : ''}`)))),
       facts.some(([, value]) => value) && h('section', { className: 'card' }, h('dl', {}, ...facts.flatMap(([key, value]) => (value ? [h('dt', {}, key), h('dd', {}, value)] : []))))) }
   }
 

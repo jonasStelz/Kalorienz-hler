@@ -95,6 +95,7 @@ describe('data', () => {
     // 100 kg of an ingredient in 0.1 portions, 100 portions eaten
     await db.recipes.put({ id: 'huge', name: 'x', portions: 0.1, ingredients: Array.from({ length: 1001 }, () => ({ key: 'own:x', name: 'x', unit: 'g' as const, amount: 100_000, per: big })), updatedAt: 1 })
     await db.entries.put({ ...entry('huge', '2026-12-23'), unit: 'portion' as never, amount: 100, per: { ...big, kcal: 1e11 } })
+    await db.entries.put({ ...entry('photo', '2026-12-23'), key: 'photo:1', estimated: true })
     await db.steps.put({ date: '2026-12-22', count: 0 })
     await db.activities.put({ id: 'z', date: '2026-12-22', name: 'x', minutes: 0, kcal: 0 })
     await changePrefs('own:x', { portions: [{ label: 'Stück', amount: 0.5 }] })

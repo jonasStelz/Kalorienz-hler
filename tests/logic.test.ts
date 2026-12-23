@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { addDays, daysBetween, isDay, periodRange, shiftPeriod, toDay } from '../src/core/dates'
+import { parseEstimates } from '../src/core/estimate'
 import { checkFast, fastingState, formatDuration, HOUR, type Fast } from '../src/core/fasting'
 import { computeGoals, NO_GOALS, type Profile } from '../src/core/goals'
 import { findIssues, type Nutrients } from '../src/core/nutrition'
@@ -166,5 +167,21 @@ describe('built-in foods', () => {
       expect(first(query).join(' | '), query).toContain(wanted)
     expect(first('x')).toEqual([])
     expect(first('qqqq')).toEqual([])
+  })
+})
+
+describe('meal photo estimates', () => {
+  it('converts values of the amount to 100 g and back', () => {
+    const [rice] = parseEstimates('Hier:\n```json\n{"items":[{"name":" Reis ","grams":180,"kcal":234,"fat":0.5,"carbs":50,"protein":4.9,"salt":null}]}\n```')!
+    expect(rice).toMatchObject({ name: 'Reis', grams: 180 })
+    expect(rice!.per.kcal).toBeCloseTo(130)
+    expect(scale(rice!.per, 'g', 180).kcal).toBeCloseTo(234)
+    expect(rice!.per).toMatchObject({ salt: null, sugar: null })
+  })
+  it('drops unusable items and values', () => {
+    const items = [null, { name: 'x' }, { name: '', grams: 10 }, { name: 'a', grams: 0 }, { name: 'b', grams: 100, kcal: -5, fat: '3' }]
+    expect(parseEstimates(JSON.stringify({ items }))).toEqual([{ name: 'b', grams: 100, per: { kcal: null, fat: null, carbs: null, sugar: null, protein: null, salt: null } }])
+    expect(parseEstimates('{"items":[]}')).toEqual([])
+    for (const text of ['', 'kein Essen', '{"a":1}', '{"items":']) expect(parseEstimates(text)).toBeNull()
   })
 })

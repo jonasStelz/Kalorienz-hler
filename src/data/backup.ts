@@ -55,7 +55,7 @@ const CHECKS: Record<TableName, Check> = {
     notes: listOf(text), portions: optional(listOf(portion)), alcohol: optional(amount), fiber: optional(amount), lastAmount: optional(amount), savedAt: time,
   }),
   prefs: shape({ key: id, favorite: oneOf(0, 1), portions: listOf(portion), lastAmount: orNull(amount), lastUsed: time }),
-  entries: shape({ id, date: day, meal: oneOf(...MEALS), key: id, name: text, unit, amount, per: nutrients, createdAt: time }),
+  entries: shape({ id, date: day, meal: oneOf(...MEALS), key: id, name: text, unit, amount, per: nutrients, createdAt: time, estimated: optional(oneOf(true, false)) }),
   recipes: shape({
     id, name: text, portions: (value) => amount(value) && (value as number) > 0,
     ingredients: listOf(shape({ key: id, name: text, unit, amount, per: nutrients })), updatedAt: time,
