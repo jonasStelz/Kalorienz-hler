@@ -1,4 +1,5 @@
-import { addDays, dayTitle, fromDay, isDay, periodRange, toDay, type Day } from '../core/dates'
+import { addDays, dayHeading, dayTitle, fromDay, isDay, periodRange, toDay, type Day } from '../core/dates'
+import { drinkUnit } from '../core/drinks'
 import { fastingState, formatDuration, type Fast } from '../core/fasting'
 import type { Goals } from '../core/goals'
 import { NUTRIENT_LABELS } from '../core/nutrition'
@@ -44,11 +45,13 @@ export async function diaryView(): Promise<View> {
   const go = (target: Day) => { chosen = target === toDay() ? null : target; refresh() }
 
   const picker = h('input', { type: 'date', value: day, 'aria-label': 'Tag wählen', onchange: () => { if (isDay(picker.value)) go(picker.value) } })
+  const [title, subtitle] = dayHeading(day, today)
   const top = h('header', { className: 'main day-head' },
-    h('label', { className: 'day-title' }, h('h1', {}, dayTitle(day)), h('span', {}, fromDay(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })), picker),
-    day !== today && button('Heute', () => go(toDay()), 'small'),
-    h('button', { type: 'button', className: 'round', 'aria-label': 'Woche zurück', onclick: () => go(addDays(day, -7)) }, icon('back')),
-    h('button', { type: 'button', className: 'round', 'aria-label': 'Woche vor', onclick: () => go(addDays(day, 7)) }, icon('next')))
+    h('label', { className: 'day-title' }, h('h1', {}, title), h('span', {}, subtitle), picker),
+    h('div', { className: 'day-buttons' },
+      day !== today && button('Heute', () => go(toDay()), 'small'),
+      h('button', { type: 'button', className: 'round', 'aria-label': 'Woche zurück', onclick: () => go(addDays(day, -7)) }, icon('back')),
+      h('button', { type: 'button', className: 'round', 'aria-label': 'Woche vor', onclick: () => go(addDays(day, 7)) }, icon('next'))))
 
   const strip = h('div', { className: 'week', role: 'group', 'aria-label': 'Woche' }, ...Array.from({ length: 7 }, (_, index) => {
     const date = addDays(monday, index)
@@ -121,7 +124,7 @@ export async function diaryView(): Promise<View> {
         h('button', { type: 'button', className: 'round add', 'aria-label': `${MEAL_LABELS[meal]}: hinzufügen`, onclick: add }, icon('plus'))),
       entries.length > 0 && h('ul', { className: 'products' }, ...entries.map((entry, index) => h('li', {},
         h('button', { type: 'button', onclick: () => open(() => entryView(entry.id)) },
-          h('span', {}, entry.name, h('small', {}, formatAmount(entry.amount, entry.unit) + (entry.estimated ? ', geschätzt' : ''))),
+          h('span', {}, entry.name, h('small', {}, formatAmount(entry.amount, drinkUnit(entry)) + (entry.estimated ? ', geschätzt' : ''))),
           h('span', { className: 'kcal' }, formatNutrient('kcal', kcal[index]!)))))))
   })
 
@@ -150,6 +153,7 @@ export async function diaryView(): Promise<View> {
     h('div', { className: 'card-head' }, h('h2', {}, 'Wasser'),
       h('p', {}, h('strong', {}, `${formatNumber(data.waterMl / 1000, 2)} l`), goals.water === null ? '' : ` / ${formatNumber(goals.water / 1000, 2)} l`)),
     h('div', { className: 'glasses' }, ...Array.from({ length: count }, (_, index) => h('span', { className: index < full ? 'full' : '' }))),
+    data.drinksMl > 0 && h('p', { className: 'counts-as-water' }, icon('drop'), `${formatNumber(data.drinksMl, 0)} ml aus Mahlzeiten`),
     h('div', { className: 'row' },
       h('button', { type: 'button', className: 'round', disabled: data.water.length === 0, 'aria-label': 'Letzte Menge entfernen', onclick: () => void db.water.delete(data.water.at(-1)!.id).then(refresh) }, icon('undo')),
       ...[GLASS, 500].map((ml) => iconButton('plus', `${ml} ml`, () => void db.water.add({ id: newId(), date: day, ml, at: Date.now() }).then(refresh), 'grow')),

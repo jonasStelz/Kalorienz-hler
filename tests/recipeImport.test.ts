@@ -81,7 +81,7 @@ describe('import', () => {
   it('calculates a plain recipe without questions', async () => {
     const result = await draft(item('Rote Linsen', 250, 'g'), item('Karotten', 2, 'Stk'), item('Salz'), item('Wasser', 1, 'l'))
     expect(result.lines.map((line) => [line.food?.name, line.amount, line.rough, line.skipped])).toEqual([
-      ['Linse rot reif', 250, false, false], ['Karotte/Möhre, roh', 160, true, false], ['Speisesalz/Siedesalz/Tafelsalz', null, false, true], ['Trinkwasser', 1000, true, true]])
+      ['Linse rot reif', 250, false, false], ['Karotte/Möhre, roh', 160, true, false], ['Speisesalz/Siedesalz/Tafelsalz', null, false, true], ['Trinkwasser', 1000, false, true]])
     const id = await saveImport(result, null)
     const saved = (await db.recipes.get(id))!
     expect(saved).toMatchObject({ name: 'Linsensuppe', portions: 4, skipped: ['Salz', 'Wasser'] })

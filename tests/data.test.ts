@@ -149,3 +149,15 @@ it('learns from corrected photo estimates only', async () => {
   expect((await latestCorrections()).map((item) => item.id)).toEqual(['1'])
   expect(await db.entries.count()).toBe(5)
 })
+
+it('counts tea from the meals as water and follows changes', async () => {
+  const day = '2026-11-02'
+  await db.entries.add({ id: 'tea', date: day, meal: 'snack', key: 'photo:tea', name: 'Früchtetee, aufgegossen', unit: 'g', amount: 200, per: { ...emptyNutrients(), kcal: 2 }, createdAt: 1, estimated: true })
+  await db.water.add({ id: 'glass', date: day, ml: 250, at: 1 })
+  const water = async () => { const data = (await loadDays(day, day)).get(day)!; return [data.waterMl, data.drinksMl] }
+  expect(await water()).toEqual([450, 200])
+  await db.entries.update('tea', { amount: 300 })
+  expect(await water()).toEqual([550, 300])
+  await db.entries.delete('tea')
+  expect(await water()).toEqual([250, 0])
+})
