@@ -9,7 +9,7 @@
   --warn-bg: #fff1cf; --warn-ink: #5c3d00; --error: #b3261e;
   --hero-from: #0b5742; --hero-to: #0a4c3a; --on-hero: #ffffff; --on-hero-soft: #c3e4d6; --hero-track: rgb(255 255 255 / .16); --hero-over: #ffb59e;
   /* None of them is red: red only warns. */
-  --carbs: #8a4bc9; --protein: #e4ad00; --fat: #3f8fe0; --star: #e4ad00; --water: #2f8fd8; --water-soft: #e2f0fb;
+  --carbs: #3f8fe0; --protein: #e4ad00; --fat: #e0660f; --star: #e4ad00; --water: #2f8fd8; --water-soft: #e2f0fb;
   --shadow: 0 1px 2px rgb(18 50 40 / .05), 0 8px 24px rgb(18 50 40 / .06);
   /* On camera and photos, the same in both modes. */
   --signal: #5fe0a8; --on-signal: #12241d; --night: #12241d; --night-soft: #274237;
@@ -22,6 +22,6 @@
   --strong: #ebf3ef; --on-strong: #12241d;
   --warn-bg: #46350d; --warn-ink: #ffe3a1; --error: #ff9d94;
   --hero-from: #0d5641; --hero-to: #0a3b2d;
-  --carbs: #9a5ad0; --protein: #dcae00; --fat: #4f9bee; --star: #dcae00; --water: #58aef0; --water-soft: #17303f;
+  --carbs: #4f9bee; --protein: #f0c419; --fat: #d9651a; --star: #f0c419; --water: #58aef0; --water-soft: #17303f;
   --shadow: none;
 }
