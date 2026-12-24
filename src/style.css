@@ -36,7 +36,7 @@ button.small { min-height: 44px; padding: 4px 14px; }
 button.round { display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; flex: none; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow); }
 button.round.add { background: var(--soft); color: var(--accent); box-shadow: none; }
 button.round:active { transform: scale(.88); }
-.star[aria-pressed=true] .icon { fill: var(--carbs); stroke: var(--carbs); animation: pop .4s; }
+.star[aria-pressed=true] .icon { fill: var(--star); stroke: var(--star); animation: pop .4s; }
 .danger { background: var(--error) !important; color: var(--surface) !important; }
 input:not([type=radio], [type=range], [type=checkbox]), textarea, select { width: 100%; min-height: 50px; padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); transition: border-color .2s; }
 input:focus, select:focus, textarea:focus { border-color: var(--accent) !important; outline: none; }
