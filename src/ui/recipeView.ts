@@ -3,8 +3,9 @@ import { perPortion, scale } from '../core/totals'
 import { db, newId, type Recipe } from '../data/db'
 import { deleteFood, fromRecipe, getFood } from '../data/foods'
 import { addView, foodList } from './addView'
-import { button, confirmButton, field, h, numberInput, readNumber } from './dom'
+import { button, confirmButton, field, h, iconButton, numberInput, readNumber } from './dom'
 import { openFood } from './flow'
+import { icon } from './icons'
 import { formatNutrient, header, nutrientTable } from './labels'
 import { back, depth, open, refresh, type View } from './router'
 import { diaryNow } from './target'
@@ -21,9 +22,9 @@ export async function recipesView(): Promise<View> {
         h('div', { className: 'row' },
           button('Weiter bearbeiten', () => { const { draft, exists } = unsaved!; open(() => recipeView(draft, exists)) }, 'primary'),
           button('Verwerfen', () => { unsaved = null; refresh() }))),
-      button('Neues Rezept', () => { const draft: Recipe = { id: newId(), name: '', portions: 2, ingredients: [], updatedAt: 0 }; open(() => recipeView(draft, false)) }, unsaved ? '' : 'primary'),
+      iconButton('plus', 'Neues Rezept', () => { const draft: Recipe = { id: newId(), name: '', portions: 2, ingredients: [], updatedAt: 0 }; open(() => recipeView(draft, false)) }, unsaved ? '' : 'primary'),
       recipes.length === 0
-        ? h('p', { className: 'muted' }, 'Ein Rezept rechnet aus den Zutaten die Nährwerte pro Portion aus. Im Tagebuch wählst du es dann wie ein Lebensmittel.')
+        ? h('p', { className: 'empty-state' }, 'Noch leer')
         : foodList(recipes.map(fromRecipe), (food) => void openRecipe(food.key.slice(7)))),
   }
 }
@@ -62,7 +63,7 @@ function recipeView(draft: Recipe, exists: boolean): View {
       const names = draft.ingredients.filter((item) => item.per[key] === null).map((item) => item.name)
       return h('li', {}, `${NUTRIENT_LABELS[key].replace('davon ', '')}: fehlt bei ${names.join(', ')}`)
     })
-    result.replaceChildren(nutrientTable('Je Portion', per),
+    result.replaceChildren(h('section', { className: 'card' }, nutrientTable('Je Portion', per)),
       ...(gaps.length > 0 ? [h('div', { className: 'notice warn' }, h('strong', {}, 'Angaben fehlen'), h('ul', {}, ...gaps))] : []))
   }
   update()
@@ -89,9 +90,9 @@ function recipeView(draft: Recipe, exists: boolean): View {
     element: h('main', {}, header(exists ? 'Rezept ändern' : 'Neues Rezept', back),
       h('form', { noValidate: true, onsubmit: async (event: Event) => { event.preventDefault(); if (await save()) back() } },
         h('div', { className: 'text-field' }, h('label', { htmlFor: 'name' }, 'Name'), name),
-        field('Ergibt', portions, 'Port.'),
-        h('h2', {}, 'Zutaten'),
-        h('ul', { className: 'ingredients' }, ...draft.ingredients.map((item) => {
+        h('section', { className: 'card fields' }, field('Ergibt', portions, 'Port.')),
+        h('h2', { className: 'group' }, 'Zutaten'),
+        h('ul', { className: 'ingredients card', hidden: draft.ingredients.length === 0 }, ...draft.ingredients.map((item) => {
           const maximum = item.unit === 'portion' ? 100 : 100_000
           const amount = numberInput(`amount-${draft.ingredients.indexOf(item)}`, item.amount, { 'aria-label': `Menge ${item.name}`, oninput: () => {
             const value = readNumber(amount, 0, maximum)
@@ -101,13 +102,12 @@ function recipeView(draft: Recipe, exists: boolean): View {
           const kcal = () => formatNutrient('kcal', scale(item.per, item.unit, item.amount).kcal)
           const energy = h('small', {}, kcal())
           return h('li', {}, h('span', {}, item.name, energy), amount, h('span', {}, item.unit),
-            h('button', { type: 'button', className: 'chip-remove', 'aria-label': `${item.name} entfernen`, onclick: () => { draft.ingredients.splice(draft.ingredients.indexOf(item), 1); changed(); refresh() } }, '×'))
+            h('button', { type: 'button', className: 'chip-remove', 'aria-label': `${item.name} entfernen`, onclick: () => { draft.ingredients.splice(draft.ingredients.indexOf(item), 1); changed(); refresh() } }, icon('close')))
         })),
-        button('Zutat hinzufügen', addIngredient), result,
-        h('p', { className: 'muted' }, 'Wiege die Zutaten so, wie sie in der Liste stehen, zum Beispiel Nudeln roh. Wasser, das verdampft, ändert die Nährwerte pro Portion nicht.'),
-        error, h('button', { type: 'submit', className: 'primary' }, 'Rezept speichern')),
+        iconButton('plus', 'Zutat', addIngredient), result,
+        error, h('button', { type: 'submit', className: 'primary' }, 'Speichern')),
       exists && h('div', { className: 'stack' },
-        button('Speichern und ins Tagebuch', async () => { if (await save()) openFood(`recipe:${draft.id}`, diaryNow()) }),
-        confirmButton('Rezept löschen', 'Wirklich löschen? Tagebucheinträge bleiben.', () => { unsaved = null; void deleteFood(`recipe:${draft.id}`).then(back) }))),
+        iconButton('diary', 'Ins Tagebuch', async () => { if (await save()) openFood(`recipe:${draft.id}`, diaryNow()) }),
+        confirmButton('Löschen', 'Wirklich löschen?', () => { unsaved = null; void deleteFood(`recipe:${draft.id}`).then(back) }))),
   }
 }

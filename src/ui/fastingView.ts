@@ -1,7 +1,8 @@
-import { toDay } from '../core/dates'
+import { addDays, fromDay, toDay } from '../core/dates'
 import { checkFast, DEFAULT_PLAN, fastingState, formatDuration, HOUR, MAX_FAST_HOURS, type Fast, type FastingPlan } from '../core/fasting'
 import { db, getSetting, newId, setSetting } from '../data/db'
-import { button, confirmButton, field, formatNumber, h, numberInput, readNumber } from './dom'
+import { button, confirmButton, field, formatNumber, h, iconButton, numberInput, onLayout, readNumber } from './dom'
+import { icon, ring } from './icons'
 import { header } from './labels'
 import { back, open, refresh, type View } from './router'
 
@@ -12,6 +13,8 @@ const formatTime = (time: number) => {
   if (toDay(time) === toDay()) return `${clock} Uhr`
   return `${new Date(time).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })}, ${clock} Uhr`
 }
+/** Without the date, for times close to now. */
+const formatShort = (time: number) => new Date(time).toLocaleTimeString('de-DE', { weekday: toDay(time) === toDay() ? undefined : 'short', hour: '2-digit', minute: '2-digit' })
 /** Value for datetime-local in local time. */
 const toLocal = (time: number) => `${toDay(time)}T${new Date(time).toTimeString().slice(0, 5)}`
 
@@ -38,26 +41,36 @@ export async function fastingView(): Promise<View> {
 
   const clock = h('p', { className: 'clock' })
   const caption = h('p', { className: 'clock-caption' })
-  const detail = h('p', { className: 'muted' })
-  const fill = h('div', { className: 'fill' })
-  const track = h('div', { className: 'track big' }, fill)
+  const dial = ring(0, 7)
+  const from = h('strong')
+  const until = h('strong')
+  const times = h('div', { className: 'fast-times' }, h('div', {}, h('span', {}, 'Beginn'), from), h('div', {}, h('span', {}, 'Ziel'), until))
+  const phase = h('p', { className: 'phase' })
+  const hero = h('section', { className: 'card fasting' })
   const tick = () => {
     const now = Date.now()
     const state = fastingState(running, finished[0], plan, now)
-    track.hidden = state.phase !== 'fasting'
+    times.hidden = state.phase === 'idle'
+    hero.classList.toggle('eating', state.phase === 'eating')
     if (state.phase === 'fasting') {
       clock.textContent = formatDuration(state.elapsed, true)
-      fill.style.width = `${state.progress * 100}%`
-      caption.textContent = state.reached ? `Ziel von ${formatNumber(running!.goalHours, 1)} Stunden erreicht` : `Noch ${formatDuration(state.goalAt - now + 59_999)} bis zum Ziel`
-      detail.textContent = `Beginn ${formatTime(running!.start)}, Ziel ${formatTime(state.goalAt)}`
+      dial.set(state.progress)
+      caption.textContent = state.reached ? `Ziel von ${formatNumber(running!.goalHours, 1)} Std. erreicht` : `noch ${formatDuration(state.goalAt - now + 59_999)}`
+      phase.textContent = 'Du fastest'
+      from.textContent = formatShort(running!.start)
+      until.textContent = formatShort(state.goalAt)
     } else if (state.phase === 'eating') {
       clock.textContent = state.over ? '00:00:00' : formatDuration(state.until - now, true)
-      caption.textContent = state.over ? 'Das Essensfenster ist vorbei' : 'Essensfenster offen'
-      detail.textContent = `Geplant bis ${formatTime(state.until)}`
+      dial.set(state.over ? 1 : (now - state.since) / (state.until - state.since))
+      phase.textContent = 'Essensfenster'
+      caption.textContent = state.over ? 'ist vorbei' : 'noch offen'
+      from.textContent = formatShort(state.since)
+      until.textContent = formatShort(state.until)
     } else {
       clock.textContent = formatDuration(0, true)
-      caption.textContent = 'Kein Fasten aktiv'
-      detail.textContent = ''
+      dial.set(0)
+      phase.textContent = 'Kein Fasten aktiv'
+      caption.textContent = `Ziel ${formatNumber(plan.fastHours, 1)} Stunden`
     }
   }
   tick()
@@ -74,30 +87,56 @@ export async function fastingView(): Promise<View> {
   }
 
   const hours = finished.map((fast) => (fast.end - fast.start) / HOUR)
+  hero.append(phase, h('div', { className: 'dial' }, dial.element, h('div', {}, clock, caption)), times,
+    running
+      ? h('div', { className: 'row' }, button('Fasten beenden', () => void stop(), 'primary grow'), h('button', { type: 'button', className: 'round', 'aria-label': 'Beginn ändern', onclick: () => open(() => fastView(running)) }, icon('pencil')))
+      : button(`${formatNumber(plan.fastHours, 1)} Stunden fasten`, () => void start(), 'primary'), error)
   return {
     element: h('main', {}, header('Fasten'),
-      h('section', { className: 'card fasting' }, caption, clock, track, detail,
-        running
-          ? h('div', { className: 'row' }, button('Fasten beenden', () => void stop(), 'primary grow'), button('Zeiten ändern', () => open(() => fastView(running))))
-          : button(`${formatNumber(plan.fastHours, 1)} Stunden fasten`, () => void start(), 'primary'), error),
-      h('section', { className: 'card' }, h('h2', {}, 'Rhythmus'),
-        h('div', { className: 'chips' }, ...PRESETS.map(([fast, eat]) => h('button', {
+      hero, h('h2', { className: 'group' }, 'Letzte 7 Tage'), h('section', { className: 'card' }, weekBars(fasts, plan)),
+      h('h2', { className: 'group' }, 'Rhythmus'), h('section', { className: 'card' },
+        plans(PRESETS.map(([fast, eat]) => h('button', {
           type: 'button', 'aria-pressed': String(fast === plan.fastHours && eat === plan.eatHours), onclick: () => void savePlan({ fastHours: fast, eatHours: eat }),
-        }, `${fast}:${eat}`))),
-        h('form', { noValidate: true, onsubmit: submitPlan },
-          field('Fasten', fastHours, 'Std.'), field('Essen', eatHours, 'Std.'), h('button', { type: 'submit' }, 'Eigenen Rhythmus übernehmen')),
-        running && h('p', { className: 'muted' }, 'Ein neuer Rhythmus gilt ab dem nächsten Fasten.'),
-        h('p', { className: 'muted' }, 'Bei Schwangerschaft, Diabetes, einer Essstörung oder wenn du Medikamente nimmst, sprich vorher mit einer Ärztin oder einem Arzt.')),
-      h('section', { className: 'card' }, h('h2', {}, 'Verlauf'),
-        finished.length === 0 ? h('p', { className: 'muted' }, 'Noch kein abgeschlossenes Fasten.')
-          : h('p', { className: 'muted' }, `${finished.length} abgeschlossen, im Schnitt ${formatNumber(hours.reduce((a, b) => a + b, 0) / hours.length, 1)} Std., längstes ${formatNumber(Math.max(...hours), 1)} Std.`),
+        }, h('strong', {}, `${fast}:${eat}`), h('span', { className: 'split', 'aria-hidden': 'true' }, h('i', { style: `width:${(fast / 24) * 100}%` })), h('small', {}, `${eat} Std. essen`)))),
+        h('details', { open: !PRESETS.some(([fast, eat]) => fast === plan.fastHours && eat === plan.eatHours) }, h('summary', {}, 'Eigener Rhythmus'), h('form', { noValidate: true, onsubmit: submitPlan },
+          field('Fasten', fastHours, 'Std.'), field('Essen', eatHours, 'Std.'), h('button', { type: 'submit', className: 'primary' }, 'Übernehmen'),
+          h('p', { className: 'muted' }, 'Bei Schwangerschaft, Diabetes, Essstörung oder Medikamenten vorher ärztlich abklären.')))
+        ),
+      h('h2', { className: 'group' }, 'Verlauf'), h('section', { className: 'card' },
+        finished.length === 0 ? h('p', { className: 'muted' }, 'Noch leer')
+          : h('p', { className: 'muted' }, `Schnitt ${formatNumber(hours.reduce((a, b) => a + b, 0) / hours.length, 1)} Std., längstes ${formatNumber(Math.max(...hours), 1)} Std.`),
         h('ul', { className: 'products' }, ...finished.slice(0, 100).map((fast) => h('li', {}, h('button', { type: 'button', onclick: () => open(() => fastView(fast)) },
           h('span', {}, formatTime(fast.start), h('small', {}, `bis ${formatTime(fast.end)}`)),
-          h('span', { className: 'kcal' }, formatDuration(fast.end - fast.start), h('small', {}, fast.end - fast.start >= fast.goalHours * HOUR ? `Ziel ${formatNumber(fast.goalHours, 1)} Std. erreicht` : `Ziel ${formatNumber(fast.goalHours, 1)} Std.`)))))),
-        button('Vergangenes Fasten nachtragen', () => open(() => fastView(null)), 'quiet'))),
+          h('span', { className: 'kcal' }, formatDuration(fast.end - fast.start), h('small', {}, `${fast.end - fast.start >= fast.goalHours * HOUR ? '✓ ' : ''}Ziel ${formatNumber(fast.goalHours, 1)} Std.`)))))),
+        iconButton('plus', 'Nachtragen', () => open(() => fastView(null))))),
     leave: () => clearInterval(timer),
   }
 }
+
+/** A row to swipe, with the chosen one in view. */
+function plans(items: HTMLElement[]): HTMLElement {
+  const row = h('div', { className: 'plans' }, ...items)
+  const chosen = items.find((item) => item.getAttribute('aria-pressed') === 'true')
+  if (chosen) onLayout(row, () => { row.scrollLeft = chosen.offsetLeft - row.offsetLeft - (row.clientWidth - chosen.clientWidth) / 2 })
+  return row
+}
+
+/** The longest fast that ended on each of the last seven days, against the goal. The running one counts for today. */
+function weekBars(fasts: Fast[], plan: FastingPlan): HTMLElement {
+  const today = toDay()
+  const days = Array.from({ length: 7 }, (_, index) => addDays(today, index - 6))
+  const items = days.map((day) => {
+    const ended = fasts.filter((fast) => toDay(fast.end ?? Date.now()) === day)
+    const best = ended.reduce<Fast | null>((longest, fast) => (longest && length(longest) >= length(fast) ? longest : fast), null)
+    return { day, hours: best ? length(best) / HOUR : 0, goal: best?.goalHours ?? plan.fastHours }
+  })
+  const top = Math.max(24, ...items.map((item) => item.hours))
+  return h('div', { className: 'week-bars' }, ...items.map(({ day, hours, goal }) => h('div', { className: hours >= goal ? 'reached' : '' },
+    h('small', {}, hours > 0 ? formatNumber(hours, 1) : ''),
+    h('span', { className: 'bar' }, h('i', { style: `height:${(hours / top) * 100}%` })),
+    h('small', {}, day === today ? 'Heute' : fromDay(day).toLocaleDateString('de-DE', { weekday: 'short' })))))
+}
+const length = (fast: Fast) => (fast.end ?? Date.now()) - fast.start
 
 /** Corrects a fast or adds a past one. */
 async function fastView(fast: Fast | null): Promise<View> {

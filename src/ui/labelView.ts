@@ -2,7 +2,7 @@ import { log } from '../data/db'
 import { loadImage } from '../scan/decoder'
 import { parseLabel, type LabelReading } from '../ocr/parseLabel'
 import { prepareImage, recognise, releaseOcr, type Crop } from '../ocr/recognise'
-import { h, pickImage } from './dom'
+import { h, iconButton, pickImage } from './dom'
 import { header } from './labels'
 import { back, type View } from './router'
 
@@ -11,7 +11,7 @@ export function labelView(onRead: (reading: LabelReading) => void, onManual: () 
   let source: HTMLCanvasElement | null = null
   let gone = false
   const crop: Crop = { x: 0.05, y: 0.05, width: 0.9, height: 0.9 }
-  const status = h('p', { role: 'status' }, 'Fotografiere die Tabelle gerade, nah und ohne Spiegelung. Das Bild verlässt dein Gerät nicht.')
+  const status = h('p', { role: 'status' }, 'Gerade und nah fotografieren')
   const box = h('div', { className: 'crop-box' }, ...['nw', 'ne', 'sw', 'se'].map((corner) => h('span', { className: `handle ${corner}`, 'data-corner': corner })))
   const stage = h('div', { className: 'crop-stage', hidden: true })
   const actions = h('div', { className: 'stack', hidden: true })
@@ -54,7 +54,7 @@ export function labelView(onRead: (reading: LabelReading) => void, onManual: () 
     placeBox()
     stage.replaceChildren(canvas, box)
     stage.hidden = actions.hidden = false
-    status.textContent = 'Ziehe den Rahmen eng um die Tabelle. Die Schrift soll waagrecht stehen.'
+    status.textContent = 'Rahmen um die Tabelle ziehen'
   }
 
   const load = async (file: File) => {
@@ -104,14 +104,14 @@ export function labelView(onRead: (reading: LabelReading) => void, onManual: () 
   const camera = pickImage(true, (file) => void load(file))
   const gallery = pickImage(false, (file) => void load(file))
   const readButton = h('button', { type: 'button', className: 'primary', onclick: () => void read() }, 'Werte auslesen')
-  actions.append(readButton, h('button', { type: 'button', onclick: rotate }, 'Bild drehen'))
+  actions.append(readButton, iconButton('reload', 'Drehen', rotate))
 
   return {
     element: h('main', {}, header('Nährwerttabelle', back), status, stage, actions,
       h('div', { className: 'stack' },
-        h('button', { type: 'button', onclick: () => camera.click() }, 'Foto aufnehmen'),
-        h('button', { type: 'button', onclick: () => gallery.click() }, 'Bild aus Galerie'),
-        h('button', { type: 'button', className: 'quiet', onclick: onManual }, 'Werte eintippen')), camera, gallery),
+        iconButton('camera', 'Foto aufnehmen', () => camera.click(), 'primary'),
+        iconButton('image', 'Galerie', () => gallery.click()),
+        iconButton('pencil', 'Eintippen', onManual)), camera, gallery),
     leave() { gone = true; void releaseOcr() },
   }
 }

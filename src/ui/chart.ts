@@ -1,18 +1,12 @@
 import { axis, type Point } from '../core/stats'
 import { formatNumber, h } from './dom'
+import { svg } from './icons'
 
 const WIDTH = 340
 const HEIGHT = 190
 const LEFT = 40
 const TOP = 18
 const BOTTOM = 22
-
-function svg(tag: string, attributes: Record<string, string | number>, text = ''): SVGElement {
-  const element = document.createElementNS('http://www.w3.org/2000/svg', tag)
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value))
-  element.textContent = text
-  return element
-}
 
 /** Column with rounded top and square base. */
 function column(x: number, y: number, width: number, bottom: number): string {
@@ -66,7 +60,7 @@ export function chart(points: Point[], options: { kind: 'columns' | 'line'; goal
   }
 
   const describe = (point: Point) => `${point.title}: ${point.value === null ? 'nichts eingetragen' : (point.partial ? 'mind. ' : '') + options.format(point.value)}`
-  const readout = h('p', { className: 'readout', 'aria-live': 'polite' }, 'Tippe auf einen Wert.')
+  const readout = h('p', { className: 'readout', 'aria-live': 'polite' }, ' ')
   const select = (index: number) => {
     readout.textContent = describe(points[index]!)
     for (const [position, mark] of marks) mark.classList.toggle('faded', position !== index)

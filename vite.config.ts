@@ -43,8 +43,8 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#f1f6f1',
-        theme_color: '#1f7a45',
+        background_color: '#f3f7f1',
+        theme_color: '#f3f7f1',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -52,7 +52,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,json,txt,wasm,gz,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,json,txt,wasm,gz,png,woff2,webmanifest}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         cleanupOutdatedCaches: true,
       },
