@@ -62,7 +62,7 @@ async function render(keepScroll = false, direction: 'forward' | 'back' | 'swap'
     window.scrollTo(0, scroll)
   }
   if (keepScroll || direction === 'none') show()
-  else { if (direction === 'swap') view.element.classList.add('enter'); transition(direction, show) }
+  else { if (direction === 'swap') (view.element.querySelector('main') ?? view.element).classList.add('enter'); transition(direction, show) }
 }
 
 // The URL never changes: iOS asks for camera permission again after URL changes.
