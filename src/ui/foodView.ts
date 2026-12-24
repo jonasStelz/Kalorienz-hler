@@ -19,7 +19,7 @@ export async function foodView(food: Food, target: Target, product: Product | nu
   const missing = missingNutrients(food.per)
   const empty = missing.length === NUTRIENTS.length
   const issues = product ? findIssues(product.nutrients, product.basis, product) : []
-  const start = prefs.lastAmount ?? (food.unit === 'portion' ? 1 : null)
+  const start = (target.kind === 'recipe' ? target.amountOf?.(food) : null) ?? prefs.lastAmount ?? (food.unit === 'portion' ? 1 : null)
   const form = target.form?.key === food.key ? target.form : null
   let meal: Meal = form?.meal ?? (target.kind === 'diary' ? target.meal : 'snack')
   let saving = false
@@ -93,6 +93,7 @@ export async function foodView(food: Food, target: Target, product: Product | nu
 
   return {
     element: h('main', {}, top,
+      food.image && h('img', { className: 'recipe-image', src: food.image, alt: '' }),
       h('p', { className: 'muted' }, [food.brand, own || !product ? '' : product.code].filter(Boolean).join(' · ')),
       product && isInStoreCode(product.code) && h('p', { className: 'notice' }, 'Nummer vom Markt selbst. Stimmt das Produkt?'),
       empty && actions && h('div', { className: 'notice warn' },

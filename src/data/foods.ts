@@ -1,5 +1,5 @@
 import type { Nutrients } from '../core/nutrition'
-import { search, spellings } from '../core/search'
+import { normalise, search, spellings } from '../core/search'
 import { perPortion, type Unit } from '../core/totals'
 import { db, type FoodPrefs, type Portion, type Product, type Recipe } from './db'
 
@@ -12,6 +12,7 @@ export interface Food {
   per: Nutrients
   portions: Portion[]
   kind: 'product' | 'own' | 'bls' | 'recipe'
+  image?: string
 }
 
 type BlsRow = [code: string, name: string, kcal: number | null, fat: number | null, carbs: number | null, sugar: number | null, protein: number | null, salt: number | null]
@@ -24,7 +25,7 @@ export const fromProduct = (product: Product): Food => ({
   portions: product.portions ?? [], kind: product.code.startsWith('own:') ? 'own' : 'product',
 })
 export const fromRecipe = (recipe: Recipe): Food => ({
-  key: `recipe:${recipe.id}`, name: recipe.name, brand: '', unit: 'portion', per: perPortion(recipe.ingredients, recipe.portions), portions: [], kind: 'recipe',
+  key: `recipe:${recipe.id}`, name: recipe.name, brand: '', unit: 'portion', per: perPortion(recipe.ingredients, recipe.portions), portions: [], kind: 'recipe', image: recipe.image,
 })
 
 interface Indexed { food: Food; names: string[] }
@@ -66,6 +67,16 @@ export async function searchFoods(query: string, withRecipes: boolean): Promise<
   try { table = await loadBls() } catch { failed = true }
   const find = (items: Indexed[], limit: number) => search(items, (item) => item.names, query, limit).map((item) => item.food)
   return { own: find(own, 20), bls: find(table, 60), failed }
+}
+
+/** A food with exactly this name: own foods first, then the built-in table, where "Lachs roh" is meant by "Lachs". */
+export async function findByName(name: string, inTable: boolean): Promise<Food | null> {
+  const wanted = normalise(name)
+  const own = (await db.products.toArray()).find((product) => normalise(product.name) === wanted)
+  if (own) return fromProduct(own)
+  if (!inTable) return null
+  const table = await loadBls()
+  return table.find(({ food }) => food.name.replace(/,? roh$/, '').split('/').some((part) => normalise(part) === wanted))?.food ?? null
 }
 
 const noPrefs = (key: string): FoodPrefs => ({ key, favorite: 0, portions: [], lastAmount: null, lastUsed: 0 })

@@ -22,7 +22,8 @@ const KIND_LABELS: Record<Food['kind'], string> = { product: '', own: 'Eigenes L
 export const foodList = (foods: Food[], onChoose: (food: Food) => void, onAdd?: (food: Food) => void) =>
   h('ul', { className: 'products card' }, ...foods.map((food) => h('li', {},
     h('button', { type: 'button', onclick: () => onChoose(food) },
-      h('span', {}, food.name, (food.brand || KIND_LABELS[food.kind]) && h('small', {}, food.brand || KIND_LABELS[food.kind])),
+      food.image && h('img', { className: 'thumb', src: food.image, alt: '' }),
+      h('span', { className: 'grow' }, food.name, (food.brand || KIND_LABELS[food.kind]) && h('small', {}, food.brand || KIND_LABELS[food.kind])),
       h('span', { className: 'kcal' }, formatNutrient('kcal', food.per.kcal), h('small', {}, perLabel(food.unit).replace('J', 'j')))),
     onAdd && h('button', { type: 'button', className: 'round add', 'aria-label': `${food.name}: gleich eintragen`, onclick: () => onAdd(food) }, icon('plus')))))
 
@@ -46,7 +47,7 @@ export async function addView(target: Target): Promise<View> {
   if (!withRecipes && shelf === 'recipes') shelf = 'recent'
   const choose = (food: Food) => openFood(food.key, target)
   const results = h('div', { 'aria-live': 'polite' })
-  if (lastQuery.target !== target) lastQuery = { target, text: '' }
+  if (lastQuery.target !== target) lastQuery = { target, text: (target.kind === 'recipe' && target.query) || '' }
   const query = h('input', { id: 'query', type: 'search', autocomplete: 'off', placeholder: 'Suchen', 'aria-label': 'Lebensmittel suchen', enterKeyHint: 'search', value: lastQuery.text, oninput: () => schedule() })
 
   /** Takes the amount used last time. Without one, the person has to enter it. */

@@ -7,6 +7,7 @@ import { button, confirmButton, field, h, iconButton, numberInput, readNumber } 
 import { openFood } from './flow'
 import { icon } from './icons'
 import { formatNutrient, header, nutrientTable } from './labels'
+import { startImport } from './recipeImportView'
 import { back, depth, open, refresh, type View } from './router'
 import { diaryNow } from './target'
 
@@ -22,7 +23,8 @@ export async function recipesView(): Promise<View> {
         h('div', { className: 'row' },
           button('Weiter bearbeiten', () => { const { draft, exists } = unsaved!; open(() => recipeView(draft, exists)) }, 'primary'),
           button('Verwerfen', () => { unsaved = null; refresh() }))),
-      iconButton('plus', 'Neues Rezept', () => { const draft: Recipe = { id: newId(), name: '', portions: 2, ingredients: [], updatedAt: 0 }; open(() => recipeView(draft, false)) }, unsaved ? '' : 'primary'),
+      h('div', { className: 'stack' }, iconButton('plus', 'Neues Rezept', () => { const draft: Recipe = { id: newId(), name: '', portions: 2, ingredients: [], updatedAt: 0 }; open(() => recipeView(draft, false)) }, unsaved ? '' : 'primary'),
+      iconButton('paste', 'Importieren', () => void startImport())),
       recipes.length === 0
         ? h('p', { className: 'empty-state' }, 'Noch leer')
         : foodList(recipes.map(fromRecipe), (food) => void openRecipe(food.key.slice(7)))),
@@ -88,6 +90,7 @@ function recipeView(draft: Recipe, exists: boolean): View {
 
   return {
     element: h('main', {}, header(exists ? 'Rezept ändern' : 'Neues Rezept', back),
+      draft.image && h('img', { className: 'recipe-image', src: draft.image, alt: '' }),
       h('form', { noValidate: true, onsubmit: async (event: Event) => { event.preventDefault(); if (await save()) back() } },
         h('div', { className: 'text-field' }, h('label', { htmlFor: 'name' }, 'Name'), name),
         h('section', { className: 'card fields' }, field('Ergibt', portions, 'Port.')),
@@ -104,7 +107,8 @@ function recipeView(draft: Recipe, exists: boolean): View {
           return h('li', {}, h('span', {}, item.name, energy), amount, h('span', {}, item.unit),
             h('button', { type: 'button', className: 'chip-remove', 'aria-label': `${item.name} entfernen`, onclick: () => { draft.ingredients.splice(draft.ingredients.indexOf(item), 1); changed(); refresh() } }, icon('close')))
         })),
-        iconButton('plus', 'Zutat', addIngredient), result,
+        iconButton('plus', 'Zutat', addIngredient),
+        draft.skipped && h('p', { className: 'muted' }, `Nicht gerechnet: ${draft.skipped.join(', ')}`), result,
         error, h('button', { type: 'submit', className: 'primary' }, 'Speichern')),
       exists && h('div', { className: 'stack' },
         iconButton('diary', 'Ins Tagebuch', async () => { if (await save()) openFood(`recipe:${draft.id}`, diaryNow()) }),
