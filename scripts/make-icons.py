@@ -2,7 +2,7 @@
 from PIL import Image, ImageChops, ImageDraw
 
 S = 2048
-TOP, BOTTOM, RING, TRACK, LEAF = (18, 122, 74), (9, 70, 46), "#b9f06a", "#2f8a5c", "#ffffff"
+TOP, BOTTOM, RING, TRACK, LEAF = (11, 87, 66), (8, 62, 47), "#5fe0a8", "#2c7a60", "#ffffff"
 
 def draw(scale: float) -> Image.Image:
     img = Image.new("RGB", (1, S))

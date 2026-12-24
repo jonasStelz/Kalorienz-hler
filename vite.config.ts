@@ -43,8 +43,9 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#f3f7f1',
-        theme_color: '#f3f7f1',
+        background_color: '#f2f6f4',
+        // Android paints the strip below the tab bar with this, so it is the colour of that bar.
+        theme_color: '#ffffff',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
