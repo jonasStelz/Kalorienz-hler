@@ -1,16 +1,17 @@
 /* All colours of the app. Also used in: index.html and vite.config.ts (theme colour), scripts/make-icons.py. */
 :root {
-  color-scheme: light dark;
+  /* "only" keeps browsers from darkening the page on their own. */
+  color-scheme: only light;
   --ground: #f1f6f1; --surface: #ffffff; --ink: #14251a; --muted: #52665a; --line: #cfdcd2;
   --accent: #1f7a45; --on-accent: #ffffff; --soft: #dcefe1; --chart: #1f7a45;
   --warn-bg: #fff0c9; --warn-ink: #5c3d00; --error: #a8201a;
   /* On camera and photos, the same in both modes. */
   --signal: #8be28f; --on-signal: #0c2415; --night: #0f2417; --night-soft: #23412d;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ground: #0e1611; --surface: #18231c; --ink: #e8f1ea; --muted: #a1b5a7; --line: #324438;
-    --accent: #7fd694; --on-accent: #0a2413; --soft: #234030; --chart: #3f9d60;
-    --warn-bg: #46350d; --warn-ink: #ffe3a1; --error: #ff9d94;
-  }
+/* Set by src/ui/theme.ts. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ground: #0e1611; --surface: #18231c; --ink: #e8f1ea; --muted: #a1b5a7; --line: #324438;
+  --accent: #7fd694; --on-accent: #0a2413; --soft: #234030; --chart: #3f9d60;
+  --warn-bg: #46350d; --warn-ink: #ffe3a1; --error: #ff9d94;
 }

@@ -3,8 +3,11 @@ import { log } from './data/db'
 import { h } from './ui/dom'
 import { startRouter } from './ui/router'
 import { tab } from './ui/tabs'
+import { startTheme } from './ui/theme'
 import './theme.css'
 import './style.css'
+
+startTheme()
 
 const updateSW = registerSW({
   onNeedRefresh() {

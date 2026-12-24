@@ -12,6 +12,7 @@ import { keyView } from './keyView'
 import { recipesView } from './recipeView'
 import { back, open, type View, type ViewFactory } from './router'
 import { diaryNow } from './target'
+import { getTheme, setTheme, THEMES, type Theme } from './theme'
 
 async function foodsView(): Promise<View> {
   const foods = (await ownFoods()).filter((food) => food.kind !== 'recipe').sort((a, b) => a.name.localeCompare(b.name, 'de'))
@@ -53,6 +54,9 @@ export async function moreView(): Promise<View> {
     ['Quellen und Lizenzen', 'Woher die Nährwerte kommen', sourcesView],
   ]
   if (last === null) items.find(([title]) => title === 'Sicherung')![1] = 'Noch keine Sicherung angelegt'
+  const theme = h('select', { id: 'theme', onchange: () => setTheme(theme.value as Theme) },
+    ...Object.entries(THEMES).map(([value, text]) => h('option', { value, selected: value === getTheme() }, text)))
   return { element: h('main', {}, header('Mehr'), h('ul', { className: 'products menu' }, ...items.map(([title, text, view]) => h('li', {},
-    h('button', { type: 'button', onclick: () => open(view) }, h('span', {}, title, h('small', {}, text)), h('span', { 'aria-hidden': 'true' }, '›')))))) }
+    h('button', { type: 'button', onclick: () => open(view) }, h('span', {}, title, h('small', {}, text)), h('span', { 'aria-hidden': 'true' }, '›'))))),
+    h('div', { className: 'text-field' }, h('label', { htmlFor: 'theme' }, 'Darstellung'), theme)) }
 }
