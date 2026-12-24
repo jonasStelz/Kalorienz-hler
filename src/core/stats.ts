@@ -31,7 +31,7 @@ export function dayValue(measure: Measure, data: DayData | undefined, day: Day, 
   }
   if (!data) return none
   switch (measure) {
-    case 'water': return data.water.length > 0 ? { value: data.waterMl, partial: false } : none
+    case 'water': return data.waterMl > 0 ? { value: data.waterMl, partial: false } : none
     case 'weight': return data.weight ? { value: data.weight.kg, partial: false } : none
     case 'steps': return data.steps ? { value: data.steps.count, partial: false } : none
     case 'activity': return data.activities.length > 0 ? { value: data.activityKcal, partial: data.activities.some((item) => item.kcal === null) } : none

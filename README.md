@@ -26,6 +26,7 @@ In the repository settings, set Pages > Source to "GitHub Actions" once.
 - `src/ocr`: image clean-up, Tesseract, table row reconstruction, label parser
 - `src/core/recipeImport.ts`, `ingredients.ts`: recipes copied from the recipe app as JSON (format in `parseRecipe`), and the hand-made list of ingredient names
 - `src/ui`: views, no framework; `icons.ts` has all drawings, `motion.ts` the animations, `router.ts` views and bottom sheets
+- `src/core/drinks.ts`: which drinks among the entries count as water
 - `src/theme.css`: all colours
 
 The IndexedDB schema is versioned in `src/data/db.ts`. Published versions are never changed, only followed by an upgrade.

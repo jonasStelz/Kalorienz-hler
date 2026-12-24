@@ -62,6 +62,14 @@ export function dayTitle(day: Day, today = toDay()): string {
   return format(day, { weekday: 'short', day: 'numeric', month: 'short', year: day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' })
 }
 
+/** Title and second line of a day. Both are short, because buttons stand beside them, and say nothing twice. */
+export function dayHeading(day: Day, today = toDay()): [string, string] {
+  const title = dayTitle(day, today)
+  if (Math.abs(fromDay(day).getTime() - fromDay(today).getTime()) < 1.5 * 86_400_000) return [title, format(day, { day: 'numeric', month: 'long' })]
+  const weekday = format(day, { weekday: 'long' })
+  return [format(day, { day: 'numeric', month: 'short' }), day.slice(0, 4) === today.slice(0, 4) ? weekday : `${weekday} ${day.slice(0, 4)}`]
+}
+
 export function periodTitle(period: Period, day: Day): string {
   const [first, last] = periodRange(period, day)
   switch (period) {

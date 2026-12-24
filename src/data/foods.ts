@@ -1,3 +1,4 @@
+import { drinkUnit } from '../core/drinks'
 import type { Nutrients } from '../core/nutrition'
 import { normalise, search, spellings } from '../core/search'
 import { perPortion, type Unit } from '../core/totals'
@@ -17,8 +18,10 @@ export interface Food {
 
 type BlsRow = [code: string, name: string, kcal: number | null, fat: number | null, carbs: number | null, sugar: number | null, protein: number | null, salt: number | null]
 
-const fromBls = ([code, name, kcal, fat, carbs, sugar, protein, salt]: BlsRow): Food => (
-  { key: `bls:${code}`, name, brand: '', unit: 'g', per: { kcal, fat, carbs, sugar, protein, salt }, portions: [], kind: 'bls' })
+const fromBls = ([code, name, kcal, fat, carbs, sugar, protein, salt]: BlsRow): Food => {
+  const per = { kcal, fat, carbs, sugar, protein, salt }
+  return { key: `bls:${code}`, name, brand: '', unit: drinkUnit({ name, unit: 'g', per }), per, portions: [], kind: 'bls' }
+}
 
 export const fromProduct = (product: Product): Food => ({
   key: product.code, name: product.name || product.code, brand: product.brand, unit: product.basis, per: product.nutrients,

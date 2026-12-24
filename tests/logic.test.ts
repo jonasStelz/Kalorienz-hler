@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { addDays, daysBetween, isDay, periodRange, shiftPeriod, toDay } from '../src/core/dates'
+import { dayHeading, addDays, daysBetween, isDay, periodRange, shiftPeriod, toDay } from '../src/core/dates'
+import { emptyNutrients } from '../src/core/nutrition'
+import { drinkUnit, waterOf } from '../src/core/drinks'
 import { parseEstimates } from '../src/core/estimate'
 import { checkFast, fastingState, formatDuration, HOUR, type Fast } from '../src/core/fasting'
 import { computeGoals, NO_GOALS, type Profile } from '../src/core/goals'
@@ -170,7 +172,36 @@ describe('built-in foods', () => {
   })
 })
 
+describe('drinks that count as water', () => {
+  const drink = (name: string, kcal: number | null, sugar: number | null = null) => ({ name, unit: 'g' as const, per: { ...emptyNutrients(), kcal, sugar }, amount: 200 })
+  it('counts water and unsweetened tea or coffee', () => {
+    for (const item of [drink('Früchtetee, aufgegossen', 2), drink('Kräutertee, ungesüßt', 1), drink('Leitungswasser', 0), drink('Mineralwasser prickelnd', null), drink('Kaffee, schwarz', 2)]) {
+      expect(waterOf(item), item.name).toBe(200)
+      expect(drinkUnit(item)).toBe('ml')
+    }
+  })
+  it('leaves out everything else', () => {
+    for (const item of [drink('Früchtetee mit Zucker', 7, 1.9), drink('Tee, gesüßt', 3), drink('Eistee Zero', 1), drink('Apfelschorle', 28), drink('Cola Zero', 0), drink('Wassermelone', 35), drink('Tee', null), drink('Obstwasser', 274), drink('Gurke', 3)]) {
+      expect(waterOf(item), item.name).toBe(0)
+      expect(drinkUnit(item)).toBe('g')
+    }
+    expect(waterOf({ ...drink('Tee', 0), unit: 'portion' })).toBe(0)
+  })
+})
+
+describe('day heading', () => {
+  it('is short and says nothing twice', () => {
+    expect(dayHeading('2026-12-24', '2026-12-24')).toEqual(['Heute', '24. Dezember'])
+    expect(dayHeading('2026-12-23', '2026-12-24')).toEqual(['Gestern', '23. Dezember'])
+    expect(dayHeading('2026-12-19', '2026-12-24')).toEqual(['19. Dez.', 'Samstag'])
+    expect(dayHeading('2027-01-14', '2026-12-24')).toEqual(['14. Jan.', 'Donnerstag 2027'])
+  })
+})
+
 describe('meal photo estimates', () => {
+  it('gives drinks in ml', () => {
+    expect(parseEstimates('{"items":[{"name":"Apfelschorle","drink":true,"grams":300,"kcal":84},{"name":"Reis","drink":false,"grams":100}]}')!.map((item) => item.unit)).toEqual(['ml', 'g'])
+  })
   it('converts values of the amount to 100 g and back', () => {
     const [rice] = parseEstimates('Hier:\n```json\n{"items":[{"name":" Reis ","grams":180,"kcal":234,"fat":0.5,"carbs":50,"protein":4.9,"salt":null}]}\n```')!
     expect(rice).toMatchObject({ name: 'Reis', grams: 180 })
@@ -180,7 +211,7 @@ describe('meal photo estimates', () => {
   })
   it('drops unusable items and values', () => {
     const items = [null, { name: 'x' }, { name: '', grams: 10 }, { name: 'a', grams: 0 }, { name: 'b', grams: 100, kcal: -5, fat: '3' }]
-    expect(parseEstimates(JSON.stringify({ items }))).toEqual([{ name: 'b', grams: 100, per: { kcal: null, fat: null, carbs: null, sugar: null, protein: null, salt: null } }])
+    expect(parseEstimates(JSON.stringify({ items }))).toEqual([{ name: 'b', grams: 100, unit: 'g', per: { kcal: null, fat: null, carbs: null, sugar: null, protein: null, salt: null } }])
     expect(parseEstimates('{"items":[]}')).toEqual([])
     for (const text of ['', 'kein Essen', '{"a":1}', '{"items":']) expect(parseEstimates(text)).toBeNull()
   })
