@@ -36,7 +36,7 @@ Product data: [Open Food Facts](https://world.openfoodfacts.org), ODbL, no warra
 The API v2 is marked as deprecated but still supported; field names are only used in `mapProduct`.
 Browsers cannot set `User-Agent`, so the app identifies itself with `X-User-Agent`.
 Meal photos: `src/data/gemini.ts` asks the Gemini API with the person's own key, which is typed in the app and kept in
-localStorage. Never put a key into this repository. Google's terms require
+localStorage. The latest corrections of estimates go along as a hint (`src/data/corrections.ts`). Never put a key into this repository. Google's terms require
 the paid tier when an app is made available to users in the EEA, Switzerland or the UK: read them before offering this to others.
 Basic foods (`public/bls.json`, made by `scripts/build-bls.py`): Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS) 4.0,
 [DOI 10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0), CC BY 4.0, reduced to six values and rounded.

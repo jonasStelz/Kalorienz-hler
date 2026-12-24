@@ -16,6 +16,11 @@ it('sends only the photo and reads the answer', async () => {
   expect(options.headers['x-goog-api-key']).toBe('secret')
   expect(JSON.parse(options.body).contents[0].parts[0]).toEqual({ inlineData: { mimeType: 'image/jpeg', data: 'QUJD' } })
 })
+it('sends corrections along', async () => {
+  fetchMock.mockResolvedValueOnce(answer('{"items":[{"name":"a","grams":1}]}'))
+  await estimateMeal('', 'k', [{ guess: { name: 'Spaghetti', grams: 280, kcal: 150 }, actual: { name: 'Spaghetti', grams: 350, kcal: 150 } }])
+  expect(JSON.parse(fetchMock.mock.calls[0]![1].body).contents[0].parts[1].text).toContain('- Spaghetti, 280 → 350 g\n')
+})
 it('tries the next model when one is used up or retired', async () => {
   fetchMock.mockResolvedValueOnce(limit()).mockResolvedValueOnce(reply(404, {})).mockResolvedValueOnce(answer('{"items":[{"name":"a","grams":1}]}'))
   expect(await estimateMeal('', 'k')).toHaveProperty('items')
@@ -52,21 +57,21 @@ describe('slow models', () => {
   it('asks the next model when one does not answer', async () => {
     fetchMock.mockImplementationOnce(hang).mockResolvedValueOnce(answer('{"items":[{"name":"a","grams":1}]}'))
     const result = estimateMeal('', 'k')
-    await vi.advanceTimersByTimeAsync(8_000)
+    await vi.advanceTimersByTimeAsync(20_000)
     expect(await result).toMatchObject({ model: 'gemini-3.6-flash' })
     expect(fetchMock.mock.calls[0]![1].signal.aborted).toBe(true)
   })
   it('gives up when no model answers', async () => {
     fetchMock.mockImplementation(hang)
     const result = estimateMeal('', 'k')
-    await vi.advanceTimersByTimeAsync(45_000)
+    await vi.advanceTimersByTimeAsync(90_000)
     expect(await result).toMatchObject({ failure: 'timeout' })
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
   it('can be cancelled', async () => {
     fetchMock.mockImplementation(hang)
     const cancel = new AbortController()
-    const result = estimateMeal('', 'k', cancel.signal)
+    const result = estimateMeal('', 'k', [], cancel.signal)
     cancel.abort()
     expect(await result).toMatchObject({ failure: 'cancelled' })
   })

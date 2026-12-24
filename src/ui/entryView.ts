@@ -1,10 +1,12 @@
 import { isDay } from '../core/dates'
 import { scale } from '../core/totals'
+import { correctionOf, guessOf } from '../data/corrections'
 import { db, MEALS } from '../data/db'
 import { button, choice, h, iconButton, numberInput, readNumber, toInput } from './dom'
 import { icon } from './icons'
 import { formatAmount, header, MEAL_LABELS, nutrientSummary, nutrientTable } from './labels'
 import { back, type View } from './router'
+import { showLearned } from './toast'
 
 /** Changes or removes one diary entry. Its nutrition values are the ones from when it was added. */
 export async function entryView(id: string): Promise<View> {
@@ -26,8 +28,10 @@ export async function entryView(id: string): Promise<View> {
     const value = readNumber(amount, 0, maximum)
     if (!value) return
     if (!isDay(date.value)) return date.focus()
-    await db.entries.update(id, { amount: value, meal, date: date.value })
+    const guess = guessOf(entry)
+    await db.entries.update(id, { amount: value, meal, date: date.value, ...(entry.estimated && { guess }) })
     back()
+    if (value !== entry.amount && correctionOf({ ...entry, amount: value, guess })) showLearned([id])
   }, 'primary')
   const step = (direction: 1 | -1) => {
     const by = direction * (entry.unit === 'portion' ? 0.5 : 10)
@@ -36,7 +40,7 @@ export async function entryView(id: string): Promise<View> {
   }
   update()
   return {
-    element: h('main', {}, header(entry.name, back), entry.estimated && h('p', { className: 'muted' }, 'Nach einem Foto geschätzt.'),
+    element: h('main', {}, header(entry.name, back), entry.estimated && h('p', { className: 'muted' }, 'Geschätzt. Menge falsch? Hier ändern.'),
       h('section', { className: 'amount' }, result,
         h('div', { className: 'stepper' },
           h('button', { type: 'button', className: 'round', 'aria-label': 'Weniger', onclick: () => step(-1) }, icon('minus')),

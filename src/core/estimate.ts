@@ -32,3 +32,23 @@ export function parseEstimates(text: string): Estimate[] | null {
   }
   return estimates
 }
+
+/** An estimate as it came, with the energy per 100 g. */
+export interface Guess { name: string; grams: number; kcal: number | null }
+export interface Correction { guess: Guess; actual: Guess }
+
+/** Rounding and tiny changes teach nothing. */
+const differs = (a: number, b: number) => Math.abs(a - b) > 0.03 * Math.max(a, b)
+
+const amountWrong = ({ guess, actual }: Correction) => differs(guess.grams, actual.grams)
+const energyWrong = ({ guess, actual }: Correction) => guess.kcal !== null && actual.kcal !== null && differs(guess.kcal, actual.kcal)
+export const isCorrected = (item: Correction) => item.guess.name !== item.actual.name || amountWrong(item) || energyWrong(item)
+
+/** One line that says what was guessed and what was right. */
+export function describeCorrection(item: Correction): string {
+  const { guess, actual } = item
+  const parts = [guess.name === actual.name ? actual.name : `${guess.name} → ${actual.name}`]
+  if (amountWrong(item)) parts.push(`${Math.round(guess.grams)} → ${Math.round(actual.grams)} g`)
+  if (energyWrong(item)) parts.push(`${Math.round(guess.kcal!)} → ${Math.round(actual.kcal!)} kcal je 100 g`)
+  return parts.join(', ')
+}

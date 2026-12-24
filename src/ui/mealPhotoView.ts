@@ -1,7 +1,8 @@
 import { isDay } from '../core/dates'
-import { MAX_GRAMS, type Estimate } from '../core/estimate'
+import { MAX_GRAMS, type Estimate, type Guess } from '../core/estimate'
 import { emptyNutrients, findIssues, NUTRIENT_LABELS, NUTRIENTS } from '../core/nutrition'
 import { addUp, scale } from '../core/totals'
+import { correctionOf, latestCorrections } from '../data/corrections'
 import { db, log, MEALS, newId, type Entry } from '../data/db'
 import { estimateMeal, getKey } from '../data/gemini'
 import { loadImage } from '../scan/decoder'
@@ -10,6 +11,7 @@ import { FAILURES, keyView } from './keyView'
 import { formatTotal, header, issueBox, MEAL_LABELS } from './labels'
 import { back, backTo, replace, type View } from './router'
 import type { Target } from './target'
+import { showLearned } from './toast'
 
 type DiaryTarget = Extract<Target, { kind: 'diary' }>
 
@@ -35,11 +37,12 @@ export function mealPhotoView(target: DiaryTarget): View {
     const startedAt = performance.now()
     const showTime = () => {
       const seconds = Math.floor((performance.now() - startedAt) / 1000)
-      status.textContent = seconds < 8 ? 'Wird geschätzt …' : `Google braucht gerade länger … ${seconds} s`
+      status.textContent = `Wird geschätzt … ${seconds} s`
     }
     showTime()
     const clock = setInterval(showTime, 1000)
-    const result = await estimateMeal(photo!.toDataURL('image/jpeg', 0.85).split(',')[1]!, key, current.signal)
+    const result = await latestCorrections().catch(() => [])
+      .then((latest) => estimateMeal(photo!.toDataURL('image/jpeg', 0.85).split(',')[1]!, key, latest.map((item) => item.correction), current.signal))
       .catch((error: unknown) => ({ failure: 'answer' as const, detail: String(error) }))
       .finally(() => clearInterval(clock))
     const seconds = ((performance.now() - startedAt) / 1000).toFixed(1)
@@ -80,7 +83,7 @@ export function mealPhotoView(target: DiaryTarget): View {
   return {
     element: h('main', {}, header('Essen fotografieren', back), stage, status, cancel, retry,
       h('div', { className: 'stack' }, iconButton('camera', 'Foto aufnehmen', () => camera.click(), 'primary'), iconButton('image', 'Galerie', () => gallery.click())),
-      h('p', { className: 'muted' }, 'Das Foto geht an Google.'), camera, gallery),
+      h('p', { className: 'muted' }, 'Foto und Korrekturen gehen an Google.'), camera, gallery),
     leave() { gone = true; request?.abort() },
   }
 }
@@ -145,6 +148,7 @@ function estimateView(photo: HTMLCanvasElement, items: Estimate[], target: Diary
     list.replaceChildren(...items.map(card))
     update()
   }
+  const guesses = new Map(items.map((item): [Estimate, Guess] => [item, { name: item.name, grams: item.grams, kcal: item.per.kcal }]))
   if (items.length === 0) items.push({ name: '', grams: 0, per: emptyNutrients() })
   show()
 
@@ -161,10 +165,12 @@ function estimateView(photo: HTMLCanvasElement, items: Estimate[], target: Diary
     if (!isDay(date.value)) return date.focus()
     saving = true
     const now = Date.now()
-    await db.entries.bulkAdd(items.map((item, index): Entry => ({
-      id: newId(), date: date.value, meal, key: `photo:${newId()}`, name: item.name.trim(), unit: 'g', amount: item.grams, per: item.per, createdAt: now + index, estimated: true,
-    })))
+    const entries = items.map((item, index): Entry => ({
+      id: newId(), date: date.value, meal, key: `photo:${newId()}`, name: item.name.trim(), unit: 'g', amount: item.grams, per: item.per, createdAt: now + index, estimated: true, guess: guesses.get(item) ?? null,
+    }))
+    await db.entries.bulkAdd(entries)
     backTo(target.depth)
+    showLearned(entries.filter(correctionOf).map((entry) => entry.id))
   }
 
   return {

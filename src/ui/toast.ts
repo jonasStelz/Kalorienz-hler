@@ -1,3 +1,4 @@
+import { forgetCorrections } from '../data/corrections'
 import { button, h } from './dom'
 
 let current: { element: HTMLElement; timer: number } | null = null
@@ -15,4 +16,9 @@ export function hideToast(): void {
   clearTimeout(current.timer)
   current.element.remove()
   current = null
+}
+
+/** Says that corrected estimates help with the next photo, and lets the person refuse that. */
+export function showLearned(ids: string[]): void {
+  if (ids.length > 0) showToast('Fürs nächste Foto gemerkt', 'Nicht merken', () => void forgetCorrections(ids))
 }

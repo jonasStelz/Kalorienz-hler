@@ -3,6 +3,7 @@ import Dexie from 'dexie'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { emptyNutrients } from '../src/core/nutrition'
 import { BackupError, createBackup, parseBackup, restoreBackup } from '../src/data/backup'
+import { forgetCorrections, latestCorrections } from '../src/data/corrections'
 import { db, getSetting, setSetting, type Product } from '../src/data/db'
 import { loadDays } from '../src/data/days'
 import { changePrefs, deleteFood, getPrefs, ownFoods } from '../src/data/foods'
@@ -95,7 +96,8 @@ describe('data', () => {
     // 100 kg of an ingredient in 0.1 portions, 100 portions eaten
     await db.recipes.put({ id: 'huge', name: 'x', portions: 0.1, ingredients: Array.from({ length: 1001 }, () => ({ key: 'own:x', name: 'x', unit: 'g' as const, amount: 100_000, per: big })), updatedAt: 1 })
     await db.entries.put({ ...entry('huge', '2026-12-23'), unit: 'portion' as never, amount: 100, per: { ...big, kcal: 1e11 } })
-    await db.entries.put({ ...entry('photo', '2026-12-23'), key: 'photo:1', estimated: true })
+    await db.entries.put({ ...entry('photo', '2026-12-23'), key: 'photo:1', estimated: true, guess: { name: 'x', grams: 5, kcal: null } })
+    await db.entries.put({ ...entry('photo2', '2026-12-23'), key: 'photo:2', estimated: true, guess: null })
     await db.steps.put({ date: '2026-12-22', count: 0 })
     await db.activities.put({ id: 'z', date: '2026-12-22', name: 'x', minutes: 0, kcal: 0 })
     await changePrefs('own:x', { portions: [{ label: 'Stück', amount: 0.5 }] })
@@ -134,4 +136,16 @@ describe('data', () => {
     expect(await db.entries.count()).toBe(3)
     expect((await getSetting<{ kcal: number }>('goals', { kcal: 0 })).kcal).toBe(2000)
   })
+})
+
+it('learns from corrected photo estimates only', async () => {
+  await db.entries.clear()
+  const photo = (id: string, amount: number, guess?: object | null) => ({ id, date: '2026-12-24', meal: 'lunch', key: `photo:${id}`, name: 'Spaghetti', unit: 'g', amount,
+    per: { ...emptyNutrients(), kcal: 150 }, createdAt: Number(id), estimated: true, ...(guess !== undefined && { guess }) })
+  const guess = { name: 'Spaghetti', grams: 280, kcal: 150 }
+  await db.entries.bulkAdd([photo('1', 350, guess), photo('2', 281, guess), photo('3', 100, null), photo('4', 90), photo('5', 200, guess)] as never[])
+  expect((await latestCorrections()).map((item) => item.id)).toEqual(['5', '1'])
+  await forgetCorrections(['5'])
+  expect((await latestCorrections()).map((item) => item.id)).toEqual(['1'])
+  expect(await db.entries.count()).toBe(5)
 })
