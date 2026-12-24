@@ -1,5 +1,6 @@
 import { isDay, toDay } from '../core/dates'
 import { NUTRIENTS } from '../core/nutrition'
+import { isRecipeImage } from '../core/recipeImport'
 import { db, MEALS, setSetting } from './db'
 
 export const BACKUP_FORMAT = 1
@@ -47,7 +48,7 @@ const profile = shape({
   fatPercent: amount, carbsPercent: amount, proteinPercent: amount,
 })
 const hours: Check = (value) => typeof value === 'number' && value > 0 && value <= 1000
-const SETTINGS: Record<string, Check> = { goals, profile, fasting: shape({ fastHours: hours, eatHours: hours }), lastBackup: time }
+const SETTINGS: Record<string, Check> = { goals, profile, fasting: shape({ fastHours: hours, eatHours: hours }), lastBackup: time, ingredientChoices: (value) => isRow(value) && Object.values(value).every(shape({ key: id, per: orNull(amount) })) }
 
 const CHECKS: Record<TableName, Check> = {
   products: shape({
@@ -59,6 +60,7 @@ const CHECKS: Record<TableName, Check> = {
   recipes: shape({
     id, name: text, portions: (value) => amount(value) && (value as number) > 0,
     ingredients: listOf(shape({ key: id, name: text, unit, amount, per: nutrients })), updatedAt: time,
+    image: optional(isRecipeImage), skipped: optional(listOf(text)),
   }),
   water: shape({ id, date: day, ml: amount, at: time }),
   weights: shape({ date: day, kg: amount }),
