@@ -13,6 +13,8 @@ export function getTheme(): Theme {
 function applyTheme() {
   const theme = getTheme()
   document.documentElement.dataset.theme = theme === 'dark' || (theme === 'auto' && systemDark.matches) ? 'dark' : 'light'
+  // The phone colours its own bar at the top with this.
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--ground').trim())
 }
 
 export function setTheme(theme: Theme) {
