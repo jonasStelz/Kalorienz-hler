@@ -110,7 +110,8 @@ export async function diaryView(): Promise<View> {
       : h('p', { className: 'muted goal-line' }, `Ziel ${formatNumber(goal, 0)} kcal`))
   const macros = h('section', { className: 'card' }, h('div', { className: 'macros' }, ...MACROS.map((key) => {
       const target = goals[key]
-      return h('div', { className: `macro ${key}${isOver(totals[key].value, target) ? ' over' : ''}` }, h('span', {}, NUTRIENT_LABELS[key]),
+      // More protein than planned is nothing to warn about.
+      return h('div', { className: `macro ${key}${key !== 'protein' && isOver(totals[key].value, target) ? ' over' : ''}` }, h('span', {}, NUTRIENT_LABELS[key]),
         bar(key, target ? totals[key].value / target : 0),
         h('p', {}, h('strong', {}, (totals[key].partial ? 'mind. ' : '') + formatNumber(totals[key].value, 0)), target === null ? ' g' : ` / ${formatNumber(target, 0)} g`))
     })),
