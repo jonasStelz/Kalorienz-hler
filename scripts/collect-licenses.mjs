@@ -25,6 +25,7 @@ sections.push(
   ['zxing-cpp (inside zxing-wasm)', 'Copyright ZXing authors and the zxing-cpp contributors\nApache License 2.0, full text under dexie.'],
   ['zint (inside zxing-wasm)', `Copyright (C) Robin Stuart and the zint contributors\n\n${BSD3}`],
   ['Tesseract language data, German', 'Copyright Google Inc.\nApache License 2.0, full text under dexie.'],
+  ['Tabler Icons (sport pictures)', `Copyright (c) 2020-2026 Paweł Kuna\n\n${MIT}`],
   ['buffer', `Copyright (c) Feross Aboukhadijeh and other contributors\n\n${MIT}`],
   ['ieee754', `Copyright 2008 Fair Oaks Labs, Inc.\n\n${BSD3}`],
 )

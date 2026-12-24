@@ -39,8 +39,12 @@ const sourcesView = (): View => ({
     h('p', { className: 'muted' }, 'Für die App gekürzt auf Name, Energie, Fett, Kohlenhydrate, Zucker, Eiweiß und Salz und gerundet. Spuren unter der Nachweisgrenze sind als 0 geführt, fehlende Werte als unbekannt. Alle Werte gelten je 100 g essbarem Anteil, auch bei Getränken.'),
     h('h2', {}, 'Essen per Foto'),
     h('p', {}, 'Geschätzt von Google Gemini, nur mit deinem eigenen Schlüssel und nur, wenn du ein Foto auswerten lässt. Die Schätzung kann deutlich danebenliegen.'),
+    h('h2', {}, 'Sport'),
+    h('p', {}, 'Verbrauch geschätzt nach dem ', link('Compendium of Physical Activities 2024', 'https://pacompendium.com'), ', Höhenmeter nach den Formeln des American College of Sports Medicine.'),
+    h('p', { className: 'formula' }, '(MET − 1) × Gewicht in kg × Stunden'),
+    h('p', { className: 'muted' }, 'Der Ruheumsatz ist abgezogen, er steckt schon im Tagesziel. Uhren zeigen deshalb oft mehr.'),
     h('h2', {}, 'Software'),
-    h('p', {}, 'zxing-cpp, zxing-wasm, Tesseract, tesseract.js, Dexie, Workbox und die Schrift Figtree. Danke an alle, die daran arbeiten.'),
+    h('p', {}, 'zxing-cpp, zxing-wasm, Tesseract, tesseract.js, Dexie, Workbox, Tabler Icons und die Schrift Figtree. Danke an alle, die daran arbeiten.'),
     button('Lizenztexte anzeigen', () => open(licensesView))),
 })
 

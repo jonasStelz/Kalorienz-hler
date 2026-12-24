@@ -27,6 +27,7 @@ In the repository settings, set Pages > Source to "GitHub Actions" once.
 - `src/core/recipeImport.ts`, `ingredients.ts`: recipes copied from the recipe app as JSON (format in `parseRecipe`), and the hand-made list of ingredient names
 - `src/ui`: views, no framework; `icons.ts` has all drawings, `motion.ts` the animations, `router.ts` views and bottom sheets
 - `src/core/drinks.ts`: which drinks among the entries count as water
+- `src/core/sports.ts`: energy of sports from distance, duration, climb, effort and weight, always without resting energy
 - `src/theme.css`: all colours
 
 The IndexedDB schema is versioned in `src/data/db.ts`. Published versions are never changed, only followed by an upgrade.
@@ -42,4 +43,5 @@ localStorage. The latest corrections of estimates go along as a hint (`src/data/
 the paid tier when an app is made available to users in the EEA, Switzerland or the UK: read them before offering this to others.
 Basic foods (`public/bls.json`, made by `scripts/build-bls.py`): Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS) 4.0,
 [DOI 10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0), CC BY 4.0, reduced to six values and rounded.
-Bundled: zxing-wasm (MIT), tesseract.js, tesseract.js-core and Dexie (Apache-2.0), Figtree (OFL-1.1), German Tesseract data (`@tesseract.js-data/deu`).
+Sports: MET values from the [2024 Adult Compendium of Physical Activities](https://pacompendium.com), climbing from the ACSM metabolic equations.
+Bundled: zxing-wasm (MIT), Tabler Icons for the sports (MIT), tesseract.js, tesseract.js-core and Dexie (Apache-2.0), Figtree (OFL-1.1), German Tesseract data (`@tesseract.js-data/deu`).

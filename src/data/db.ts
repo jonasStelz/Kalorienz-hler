@@ -42,7 +42,22 @@ export interface Entry { id: string; date: Day; meal: Meal; key: string; name: s
 export interface Recipe { id: string; name: string; portions: number; ingredients: Ingredient[]; updatedAt: number; /** Small JPEG as a data URL. */ image?: string; /** Imported ingredients that are not counted. */ skipped?: string[] }
 export interface Water { id: string; date: Day; ml: number; at: number }
 export interface Weight { date: Day; kg: number }
-export interface Activity { id: string; date: Day; name: string; minutes: number | null; kcal: number | null }
+export interface Activity {
+  id: string; date: Day; name: string; minutes: number | null
+  /** Energy on top of resting if calculated, as typed if manual. */
+  kcal: number | null
+  /** Id in src/core/sports.ts. Absent: own sport, or entered before version 0.8. */
+  sport?: string
+  km?: number | null
+  /** Metres climbed. */
+  climb?: number | null
+  /** Index of the effort. */
+  level?: number
+  /** Body weight the energy was calculated with. */
+  kg?: number | null
+  /** False: kcal is calculated. Otherwise typed by the person. */
+  manual?: boolean
+}
 export interface Steps { date: Day; count: number }
 export interface Setting { key: string; value: unknown }
 /** Technical log for bug reports. Never exported. */

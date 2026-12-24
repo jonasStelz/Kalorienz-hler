@@ -472,3 +472,14 @@ figure { margin: 12px 0; }
 @keyframes to-left { to { transform: translateX(-12%); opacity: 0; } }
 @keyframes from-left { from { transform: translateX(-12%); opacity: 0; } }
 @keyframes to-right { to { transform: translateX(28%); opacity: 0; } }
+
+/* Sport */
+.sports { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin: 12px 0; }
+.sports .tile { background: var(--surface); box-shadow: var(--shadow); min-height: 84px; padding: 10px 2px; gap: 6px; font-size: .78rem; }
+.sports .tile .icon { width: 28px; height: 28px; color: var(--accent); }
+.tile-text { max-width: 100%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; }
+.sport-day { display: flex; align-items: center; gap: 8px; }
+.sport-day .icon { color: var(--accent); }
+.burned { text-align: center; }
+.sport-note { min-height: 1.45em; margin: 10px 0 0; }
+.burned .quiet { margin-top: 4px; }

@@ -1,3 +1,5 @@
+import { SPORT_LINES } from './sportIcons'
+
 const NS = 'http://www.w3.org/2000/svg'
 
 /** Line icons on a 24 px grid, drawn for this app. */
@@ -45,6 +47,9 @@ export function svg(tag: string, attributes: Record<string, string | number>, ..
 }
 
 export const icon = (name: IconName) => svg('svg', { viewBox: '0 0 24 24', class: `icon icon-${name}`, 'aria-hidden': 'true' }, svg('path', { d: LINES[name] }))
+
+/** Picture of a sport. Own sports get a flame. */
+export const sportIcon = (id?: string | null) => svg('svg', { viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true' }, svg('path', { d: SPORT_LINES[id ?? ''] ?? LINES.flame }))
 
 /** Small coloured pictures, one per meal. Colours are fixed so they look the same in both themes. */
 const PICTURES = {

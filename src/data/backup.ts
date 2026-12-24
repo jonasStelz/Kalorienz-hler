@@ -64,7 +64,7 @@ const CHECKS: Record<TableName, Check> = {
   }),
   water: shape({ id, date: day, ml: amount, at: time }),
   weights: shape({ date: day, kg: amount }),
-  activities: shape({ id, date: day, name: text, minutes: orNull(amount), kcal: orNull(amount) }),
+  activities: shape({ id, date: day, name: text, minutes: orNull(amount), kcal: orNull(amount), sport: optional(id), km: optional(amount), climb: optional(amount), level: optional(amount), kg: optional(amount), manual: optional(oneOf(true, false)) }),
   steps: shape({ date: day, count: amount }),
   fasts: shape({ id, start: time, end: orNull(time), goalHours: hours }),
   // Unknown settings come from other versions and are dropped, not refused.

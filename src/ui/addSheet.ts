@@ -25,7 +25,7 @@ export function openAddSheet(day: Day): void {
     h('div', { className: 'tile-row' },
       tile('drop', 'Wasser', () => openWaterSheet(day), 'water'),
       tile('scale', 'Gewicht', () => void openWeightSheet(day)),
-      tile('flame', 'Aktivität', () => open(() => activityView(day)))))
+      tile('flame', 'Sport', () => open(() => activityView(day)))))
 }
 
 const addWater = async (day: Day, ml: number) => { await db.water.add({ id: newId(), date: day, ml, at: Date.now() }) }
