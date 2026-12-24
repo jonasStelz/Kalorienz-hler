@@ -20,7 +20,7 @@ export function mealPhotoView(target: DiaryTarget): View {
   const key = getKey()
   if (!key) return keyView(() => replace(() => mealPhotoView(target)))
   let gone = false
-  let run = 0
+  let request: AbortController | null = null
   let photo: HTMLCanvasElement | null = null
   const status = h('p', { role: 'status' }, 'Ganzen Teller schräg von oben')
   const stage = h('div')
@@ -28,21 +28,32 @@ export function mealPhotoView(target: DiaryTarget): View {
 
   const review = (items: Estimate[]) => { const canvas = photo!; replace(() => estimateView(canvas, items, target)) }
   const estimate = async () => {
-    const token = ++run
+    const current = request = new AbortController()
     retry.hidden = true
-    status.textContent = 'Wird geschätzt …'
+    cancel.hidden = false
     const startedAt = performance.now()
-    const result = await estimateMeal(photo!.toDataURL('image/jpeg', 0.85).split(',')[1]!, key)
+    const showTime = () => {
+      const seconds = Math.floor((performance.now() - startedAt) / 1000)
+      status.textContent = seconds < 8 ? 'Wird geschätzt …' : `Google braucht gerade länger … ${seconds} s`
+    }
+    showTime()
+    const clock = setInterval(showTime, 1000)
+    const result = await estimateMeal(photo!.toDataURL('image/jpeg', 0.85).split(',')[1]!, key, current.signal)
+      .catch((error: unknown) => ({ failure: 'answer' as const, detail: String(error) }))
+      .finally(() => clearInterval(clock))
     const seconds = ((performance.now() - startedAt) / 1000).toFixed(1)
-    void log('items' in result ? `Essensfoto: ${result.items.length} Speisen in ${seconds} s` : `Essensfoto: ${result.failure} nach ${seconds} s ${result.detail}`)
-    if (gone || token !== run) return
+    void log('items' in result ? `Essensfoto: ${result.items.length} Speisen in ${seconds} s, ${result.model}` : `Essensfoto: ${result.failure} nach ${seconds} s ${result.detail}`)
+    if (gone || current !== request) return
+    cancel.hidden = true
     if ('items' in result) return review(result.items)
     status.textContent = FAILURES[result.failure]
     retry.hidden = false
   }
   const load = async (file: File) => {
-    run++
+    request?.abort()
+    request = null
     retry.hidden = true
+    cancel.hidden = true
     status.textContent = 'Foto wird geladen …'
     try {
       const image = await loadImage(file)
@@ -58,14 +69,16 @@ export function mealPhotoView(target: DiaryTarget): View {
     }
     await estimate()
   }
+  const cancel = button('Abbrechen', () => request?.abort())
+  cancel.hidden = true
   retry.append(button('Noch einmal versuchen', () => void estimate(), 'primary'), button('Selbst eintragen', () => review([])))
   const camera = pickImage(true, (file) => void load(file))
   const gallery = pickImage(false, (file) => void load(file))
   return {
-    element: h('main', {}, header('Essen fotografieren', back), stage, status, retry,
+    element: h('main', {}, header('Essen fotografieren', back), stage, status, cancel, retry,
       h('div', { className: 'stack' }, iconButton('camera', 'Foto aufnehmen', () => camera.click(), 'primary'), iconButton('image', 'Galerie', () => gallery.click())),
       h('p', { className: 'muted' }, 'Das Foto geht an Google.'), camera, gallery),
-    leave() { gone = true },
+    leave() { gone = true; request?.abort() },
   }
 }
 

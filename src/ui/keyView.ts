@@ -13,6 +13,7 @@ export const FAILURES: Record<EstimateFailure, string> = {
   busy: 'Der Dienst von Google ist gerade überlastet. Versuche es in ein paar Minuten wieder.',
   nothing: 'Auf dem Foto wurde kein Essen erkannt.',
   answer: 'Google hat keine brauchbare Antwort geschickt.',
+  cancelled: 'Abgebrochen.',
 }
 
 /** Setup of the person's own Google key for meal photos. */

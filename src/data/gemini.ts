@@ -1,12 +1,15 @@
 import { parseEstimates, type Estimate } from '../core/estimate'
 
-export type EstimateFailure = 'offline' | 'timeout' | 'key' | 'region' | 'limit' | 'unreachable' | 'busy' | 'nothing' | 'answer'
-export type EstimateResult = { items: Estimate[] } | { failure: EstimateFailure; detail: string }
+export type EstimateFailure = 'offline' | 'timeout' | 'key' | 'region' | 'limit' | 'unreachable' | 'busy' | 'nothing' | 'answer' | 'cancelled'
+interface Failure { failure: EstimateFailure; detail: string }
+export type EstimateResult = { items: Estimate[]; model: string } | Failure
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models'
 /** All had a free tier in autumn 2026. Limits count per model, so the next one is tried if one is used up, busy or retired. */
 const MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']
-const TIMEOUT_MS = 60_000
+/** Busy models often keep a request open for minutes without an answer, so the next model joins after this time. */
+const NEXT_MODEL_MS = 8_000
+const TIMEOUT_MS = 45_000
 
 // The person's own key. It stays out of the database, so it can never get into a backup file.
 const KEY = 'geminiKey'
@@ -67,30 +70,59 @@ function answerText(body: unknown): string {
   return Array.isArray(parts) ? parts.filter((part) => !part.thought).map((part) => part.text ?? '').join('') : ''
 }
 
-/** Sends the photo (JPEG as base64) to Google and returns the estimated foods. Nothing else is sent. */
-export async function estimateMeal(jpeg: string, key: string): Promise<EstimateResult> {
-  if (!navigator.onLine) return { failure: 'offline', detail: '' }
+async function askModel(model: string, body: string, key: string, signal: AbortSignal): Promise<EstimateResult> {
+  try {
+    const response = await fetch(`${API}/${model}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body, credentials: 'omit', referrerPolicy: 'no-referrer', signal,
+    })
+    if (!response.ok) return await failureOf(response)
+    const items = parseEstimates(answerText(await response.json()))
+    if (!items) return { failure: 'answer', detail: 'unlesbare Antwort' }
+    return items.length > 0 ? { items, model } : { failure: 'nothing', detail: '' }
+  } catch (error) { return error instanceof SyntaxError ? { failure: 'answer', detail: String(error) } : networkFailure(error) }
+}
+
+/**
+ * Sends the photo (JPEG as base64) to Google and returns the estimated foods. Nothing else is sent.
+ * The next model is asked as soon as one fails or is slow. The first usable answer counts. Always settles in time.
+ */
+export function estimateMeal(jpeg: string, key: string, cancel?: AbortSignal): Promise<EstimateResult> {
+  if (!navigator.onLine) return Promise.resolve({ failure: 'offline', detail: '' })
   const body = JSON.stringify({
     contents: [{ parts: [{ inlineData: { mimeType: 'image/jpeg', data: jpeg } }, { text: PROMPT }] }],
-    generationConfig: { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: SCHEMA } } },
+    generationConfig: { thinkingConfig: { thinkingLevel: 'LOW' }, responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: SCHEMA } } },
   })
-  const signal = AbortSignal.timeout(TIMEOUT_MS)
-  let last: { failure: EstimateFailure; detail: string } = { failure: 'busy', detail: '' }
-  for (const model of MODELS) {
-    try {
-      const response = await fetch(`${API}/${model}:generateContent`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body, credentials: 'omit', referrerPolicy: 'no-referrer', signal,
+  return new Promise((resolve) => {
+    const requests = new AbortController()
+    const failures: Failure[] = []
+    let asked = 0
+    let nextTimer: ReturnType<typeof setTimeout> | undefined
+    const details = () => failures.map((item) => item.detail).join('; ')
+    const finish = (result: EstimateResult) => {
+      clearTimeout(nextTimer)
+      clearTimeout(limit)
+      resolve(result)
+      requests.abort()
+    }
+    const limit = setTimeout(() => finish({ failure: 'timeout', detail: `${asked} Modelle gefragt; ${details()}` }), TIMEOUT_MS)
+    const askNext = () => {
+      clearTimeout(nextTimer)
+      const model = MODELS[asked]
+      if (!model) return
+      asked++
+      nextTimer = setTimeout(askNext, NEXT_MODEL_MS)
+      void askModel(model, body, key, requests.signal).then((result) => {
+        if (requests.signal.aborted) return
+        if ('items' in result) return finish(result)
+        failures.push({ failure: result.failure, detail: `${model}: ${result.detail}` })
+        // Other models cannot help with these.
+        if (['key', 'region', 'nothing', 'offline'].includes(result.failure)) return finish({ failure: result.failure, detail: details() })
+        if (failures.length < MODELS.length) return askNext()
+        // A used-up limit says more than a busy model.
+        finish({ failure: (failures.find((item) => item.failure === 'limit') ?? failures.at(-1)!).failure, detail: details() })
       })
-      if (response.ok) {
-        const items = parseEstimates(answerText(await response.json()))
-        if (!items) return { failure: 'answer', detail: `${model}: unlesbare Antwort` }
-        return items.length > 0 ? { items } : { failure: 'nothing', detail: model }
-      }
-      const failure = await failureOf(response)
-      // A used-up limit says more than a busy model that was tried after it.
-      if (last.failure !== 'limit') last = failure
-      if (failure.failure !== 'limit' && failure.failure !== 'busy') return failure
-    } catch (error) { return error instanceof SyntaxError ? { failure: 'answer', detail: String(error) } : networkFailure(error) }
-  }
-  return last
+    }
+    cancel?.addEventListener('abort', () => finish({ failure: 'cancelled', detail: '' }))
+    askNext()
+  })
 }

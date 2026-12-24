@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkKey, estimateMeal } from '../src/data/gemini'
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
@@ -32,8 +32,8 @@ it('names the reason of a failure', async () => {
     [new TypeError('Failed to fetch'), 'unreachable'], [new DOMException('', 'TimeoutError'), 'timeout'],
   ]
   for (const [result, failure] of cases) {
-    if (result instanceof Response) fetchMock.mockResolvedValueOnce(result)
-    else fetchMock.mockRejectedValueOnce(result)
+    // Read anew for each model that is asked.
+    fetchMock.mockImplementation(async () => { if (result instanceof Response) return result.clone(); throw result })
     expect(await estimateMeal('', 'k')).toMatchObject({ failure })
   }
   vi.stubGlobal('navigator', { onLine: false })
@@ -42,4 +42,32 @@ it('names the reason of a failure', async () => {
 it('checks a key', async () => {
   fetchMock.mockResolvedValueOnce(reply(200, {}))
   expect(await checkKey('k')).toBeNull()
+})
+
+describe('slow models', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+  const hang = (_url: string, { signal }: RequestInit) => new Promise((_resolve, reject) => { signal!.addEventListener('abort', () => reject(signal!.reason)) })
+
+  it('asks the next model when one does not answer', async () => {
+    fetchMock.mockImplementationOnce(hang).mockResolvedValueOnce(answer('{"items":[{"name":"a","grams":1}]}'))
+    const result = estimateMeal('', 'k')
+    await vi.advanceTimersByTimeAsync(8_000)
+    expect(await result).toMatchObject({ model: 'gemini-3.6-flash' })
+    expect(fetchMock.mock.calls[0]![1].signal.aborted).toBe(true)
+  })
+  it('gives up when no model answers', async () => {
+    fetchMock.mockImplementation(hang)
+    const result = estimateMeal('', 'k')
+    await vi.advanceTimersByTimeAsync(45_000)
+    expect(await result).toMatchObject({ failure: 'timeout' })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+  it('can be cancelled', async () => {
+    fetchMock.mockImplementation(hang)
+    const cancel = new AbortController()
+    const result = estimateMeal('', 'k', cancel.signal)
+    cancel.abort()
+    expect(await result).toMatchObject({ failure: 'cancelled' })
+  })
 })
