@@ -424,7 +424,12 @@ figure { margin: 12px 0; }
   .tab-add:active span { transform: rotate(90deg); }
   .tab-add span { transition: transform .25s; }
 
+  /* The bar stays put while the page above it changes. It only fades when a page without it opens or closes. */
   ::view-transition-group(tabs) { animation: none; z-index: 1; }
+  ::view-transition-old(tabs), ::view-transition-new(tabs) { animation: none; mix-blend-mode: normal; }
+  ::view-transition-old(tabs):not(:only-child) { display: none; }
+  ::view-transition-old(tabs):only-child { animation: fade .15s reverse forwards; }
+  ::view-transition-new(tabs):only-child { animation: fade .2s; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .26s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
   [data-move=swap]::view-transition-old(root) { animation: fade .12s reverse forwards; }
   [data-move=swap]::view-transition-new(root) { animation: fade .2s; }
