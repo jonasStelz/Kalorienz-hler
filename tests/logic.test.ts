@@ -200,10 +200,10 @@ describe('day heading', () => {
 
 describe('meal photo estimates', () => {
   it('gives drinks in ml', () => {
-    expect(parseEstimates('{"items":[{"name":"Apfelschorle","drink":true,"grams":300,"kcal":84},{"name":"Reis","drink":false,"grams":100}]}')!.map((item) => item.unit)).toEqual(['ml', 'g'])
+    expect(parseEstimates('{"items":[{"name":"Apfelschorle","drink":true,"grams":300,"kcal":84},{"name":"Reis","drink":false,"grams":100}]}')!.items.map((item) => item.unit)).toEqual(['ml', 'g'])
   })
   it('converts values of the amount to 100 g and back', () => {
-    const [rice] = parseEstimates('Hier:\n```json\n{"items":[{"name":" Reis ","grams":180,"kcal":234,"fat":0.5,"carbs":50,"protein":4.9,"salt":null}]}\n```')!
+    const { items: [rice] } = parseEstimates('Hier:\n```json\n{"items":[{"name":" Reis ","grams":180,"kcal":234,"fat":0.5,"carbs":50,"protein":4.9,"salt":null}]}\n```')!
     expect(rice).toMatchObject({ name: 'Reis', grams: 180 })
     expect(rice!.per.kcal).toBeCloseTo(130)
     expect(scale(rice!.per, 'g', 180).kcal).toBeCloseTo(234)
@@ -211,8 +211,8 @@ describe('meal photo estimates', () => {
   })
   it('drops unusable items and values', () => {
     const items = [null, { name: 'x' }, { name: '', grams: 10 }, { name: 'a', grams: 0 }, { name: 'b', grams: 100, kcal: -5, fat: '3' }]
-    expect(parseEstimates(JSON.stringify({ items }))).toEqual([{ name: 'b', grams: 100, unit: 'g', per: { kcal: null, fat: null, carbs: null, sugar: null, protein: null, salt: null } }])
-    expect(parseEstimates('{"items":[]}')).toEqual([])
+    expect(parseEstimates(JSON.stringify({ items }))!.items).toEqual([{ name: 'b', grams: 100, unit: 'g', per: { kcal: null, fat: null, carbs: null, sugar: null, protein: null, salt: null } }])
+    expect(parseEstimates('{"dish":" Suppe ","items":[]}')).toEqual({ dish: 'Suppe', items: [] })
     for (const text of ['', 'kein Essen', '{"a":1}', '{"items":']) expect(parseEstimates(text)).toBeNull()
   })
 })

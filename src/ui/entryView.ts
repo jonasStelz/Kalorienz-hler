@@ -49,8 +49,9 @@ export async function entryView(id: string): Promise<View> {
           h('label', {}, amount, h('span', {}, unit === 'portion' ? 'Portionen' : unit)),
           h('button', { type: 'button', className: 'round', 'aria-label': 'Mehr', onclick: () => step(1) }, icon('plus'))),
         isWater(entry) && h('p', { className: 'counts-as-water' }, icon('drop'), 'Zählt als Wasser'),
-        choice('Mahlzeit', MEALS.map((key) => [key, MEAL_LABELS[key]]), meal, (value) => { meal = value }),
-        h('div', { className: 'date-row' }, h('label', { htmlFor: 'date' }, 'Tag'), date)),
+        !entry.dish && choice('Mahlzeit', MEALS.map((key) => [key, MEAL_LABELS[key]]), meal, (value) => { meal = value }),
+        // The parts of a dish move together, see dishView.
+        !entry.dish && h('div', { className: 'date-row' }, h('label', { htmlFor: 'date' }, 'Tag'), date)),
       h('div', { className: 'dock' }, save), table,
       h('div', { className: 'stack' }, iconButton('trash', 'Löschen', () => void db.entries.delete(id).then(back)))),
   }

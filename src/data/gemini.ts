@@ -1,8 +1,8 @@
-import { describeCorrection, parseEstimates, type Correction, type Estimate } from '../core/estimate'
+import { describeCorrection, parseEstimates, type Correction, type MealEstimate } from '../core/estimate'
 
 export type EstimateFailure = 'offline' | 'timeout' | 'key' | 'region' | 'limit' | 'unreachable' | 'busy' | 'nothing' | 'answer' | 'cancelled'
 interface Failure { failure: EstimateFailure; detail: string }
-export type EstimateResult = { items: Estimate[]; model: string } | Failure
+export type EstimateResult = (MealEstimate & { model: string }) | Failure
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models'
 /** All had a free tier in autumn 2026. Limits count per model, so the next one is tried if one is used up, busy or retired. */
@@ -19,6 +19,7 @@ export const setKey = (key: string) => localStorage.setItem(KEY, key)
 export const removeKey = () => localStorage.removeItem(KEY)
 
 const PROMPT = `Du schätzt Nährwerte von Essen auf einem Foto. Liste jede erkennbare Speise und jedes Getränk einzeln auf, auch Soßen, Dressing und Öl, soweit sie sichtbar oder für das Gericht üblich sind.
+dish: kurzer deutscher Name für das gesamte Essen auf dem Foto ohne Getränke, wie man es auf einer Speisekarte nennt, zum Beispiel "Spaghetti Bolognese".
 name: kurze deutsche Bezeichnung mit Zubereitung, zum Beispiel "Reis, gekocht".
 drink: true bei allem, was man trinkt, sonst false. Bei Tee und Kaffee gehört Zucker nur dazu, wenn er zu sehen ist.
 grams: geschätzte Menge in Gramm, so wie sie auf dem Foto zu sehen ist, ohne Teller und Verpackung. Nutze Teller, Besteck und Hände als Maßstab. Bei Getränken Milliliter.
@@ -35,6 +36,7 @@ const value = { type: ['number', 'null'], minimum: 0 }
 const SCHEMA = {
   type: 'object',
   properties: {
+    dish: { type: 'string' },
     items: {
       type: 'array', maxItems: 20,
       items: {
@@ -44,7 +46,7 @@ const SCHEMA = {
       },
     },
   },
-  required: ['items'],
+  required: ['dish', 'items'],
 }
 
 interface ErrorBody { error?: { status?: string; message?: string; details?: { reason?: string }[] } }
@@ -84,9 +86,9 @@ async function askModel(model: string, body: string, key: string, signal: AbortS
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body, credentials: 'omit', referrerPolicy: 'no-referrer', signal,
     })
     if (!response.ok) return await failureOf(response)
-    const items = parseEstimates(answerText(await response.json()))
-    if (!items) return { failure: 'answer', detail: 'unlesbare Antwort' }
-    return items.length > 0 ? { items, model } : { failure: 'nothing', detail: '' }
+    const meal = parseEstimates(answerText(await response.json()))
+    if (!meal) return { failure: 'answer', detail: 'unlesbare Antwort' }
+    return meal.items.length > 0 ? { ...meal, model } : { failure: 'nothing', detail: '' }
   } catch (error) { return error instanceof SyntaxError ? { failure: 'answer', detail: String(error) } : networkFailure(error) }
 }
 

@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { groupDishes } from '../src/core/dish'
 import { emptyNutrients } from '../src/core/nutrition'
 import { BackupError, createBackup, parseBackup, restoreBackup } from '../src/data/backup'
 import { forgetCorrections, latestCorrections } from '../src/data/corrections'
-import { db, getSetting, setSetting, type Product } from '../src/data/db'
+import { addDishes, db, getSetting, setSetting, type Product } from '../src/data/db'
 import { loadDays } from '../src/data/days'
 import { changePrefs, deleteFood, getPrefs, ownFoods } from '../src/data/foods'
 
@@ -97,7 +98,7 @@ describe('data', () => {
     await db.recipes.put({ id: 'huge', name: 'x', portions: 0.1, ingredients: Array.from({ length: 1001 }, () => ({ key: 'own:x', name: 'x', unit: 'g' as const, amount: 100_000, per: big })), updatedAt: 1 })
     await db.entries.put({ ...entry('huge', '2026-12-23'), unit: 'portion' as never, amount: 100, per: { ...big, kcal: 1e11 } })
     await db.entries.put({ ...entry('photo', '2026-12-23'), key: 'photo:1', estimated: true, guess: { name: 'x', grams: 5, kcal: null } })
-    await db.entries.put({ ...entry('photo2', '2026-12-23'), key: 'photo:2', estimated: true, guess: null })
+    await db.entries.put({ ...entry('photo2', '2026-12-23'), key: 'photo:2', estimated: true, guess: null, dish: { id: 'd', name: 'Teller' } })
     await db.steps.put({ date: '2026-12-22', count: 0 })
     await db.activities.put({ id: 'z', date: '2026-12-22', name: 'x', minutes: 0, kcal: 0 })
     await changePrefs('own:x', { portions: [{ label: 'Stück', amount: 0.5 }] })
@@ -160,4 +161,24 @@ it('counts tea from the meals as water and follows changes', async () => {
   expect(await water()).toEqual([550, 300])
   await db.entries.delete('tea')
   expect(await water()).toEqual([250, 0])
+})
+
+it('turns the foods of an old photo into one dish', async () => {
+  await db.entries.clear()
+  const photo = (id: string, name: string, kcal: number, amount: number, createdAt: number, rest = {}) => ({ id, date: '2026-12-24', meal: 'lunch', key: `photo:${id}`, name, unit: 'g', amount,
+    per: { ...emptyNutrients(), kcal }, createdAt, estimated: true, ...rest })
+  const old = [photo('c', 'Geriebener Hartkäse', 400, 15, 1002), photo('a', 'Spaghetti, gekocht', 150, 280, 1000), photo('b', 'Sauce Bolognese', 110, 200, 1001), photo('d', 'Apfelschorle', 28, 300, 1003),
+    photo('e', 'Apfel', 50, 100, 5000), photo('f', 'Reis', 130, 100, 9000), photo('g', 'Curry', 130, 100, 9001, { meal: 'dinner' }), { ...photo('h', 'Brot', 200, 50, 1001), key: '4000417025005' }]
+  await db.entries.bulkAdd(old as never[])
+  await addDishes(db.entries)
+  const dish = { id: 'a', name: 'Spaghetti mit Sauce Bolognese' }
+  const after = await db.entries.toArray()
+  expect(after.map((item) => [item.id, item.dish])).toEqual([['a', dish], ['b', dish], ['c', dish], ...['d', 'e', 'f', 'g', 'h'].map((id) => [id, undefined])])
+  expect(after.map(({ dish: _dish, ...rest }) => rest)).toEqual([...old].sort((a, b) => (a.id < b.id ? -1 : 1)))
+  // A backup from before gets the same treatment.
+  const backup = parseBackup(JSON.stringify(await createBackup()))
+  for (const item of backup.data.entries) delete item.dish
+  await restoreBackup(backup, 'replace')
+  expect((await db.entries.get('b'))!.dish).toEqual(dish)
+  expect(groupDishes(after).map((row) => row.entries.length)).toEqual([3, 1, 1, 1, 1, 1])
 })

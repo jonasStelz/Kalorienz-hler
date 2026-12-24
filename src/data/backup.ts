@@ -1,7 +1,7 @@
 import { isDay, toDay } from '../core/dates'
 import { NUTRIENTS } from '../core/nutrition'
 import { isRecipeImage } from '../core/recipeImport'
-import { db, MEALS, setSetting } from './db'
+import { addDishes, db, MEALS, setSetting } from './db'
 
 export const BACKUP_FORMAT = 1
 const APP = 'kalorientracker'
@@ -56,7 +56,7 @@ const CHECKS: Record<TableName, Check> = {
     notes: listOf(text), portions: optional(listOf(portion)), alcohol: optional(amount), fiber: optional(amount), lastAmount: optional(amount), savedAt: time,
   }),
   prefs: shape({ key: id, favorite: oneOf(0, 1), portions: listOf(portion), lastAmount: orNull(amount), lastUsed: time }),
-  entries: shape({ id, date: day, meal: oneOf(...MEALS), key: id, name: text, unit, amount, per: nutrients, createdAt: time, estimated: optional(oneOf(true, false)), guess: optional(shape({ name: text, grams: amount, kcal: orNull(amount) })) }),
+  entries: shape({ id, date: day, meal: oneOf(...MEALS), key: id, name: text, unit, amount, per: nutrients, createdAt: time, estimated: optional(oneOf(true, false)), guess: optional(shape({ name: text, grams: amount, kcal: orNull(amount) })), dish: optional(shape({ id, name: text })) }),
   recipes: shape({
     id, name: text, portions: (value) => amount(value) && (value as number) > 0,
     ingredients: listOf(shape({ key: id, name: text, unit, amount, per: nutrients })), updatedAt: time,
@@ -105,6 +105,7 @@ export async function restoreBackup(backup: Backup, mode: 'replace' | 'merge'): 
       if (name === 'fasts') rows = rows.filter((fast) => fast.end !== null || !localFasts.some((local) => local.id === fast.id || local.end === null || local.end > (fast.start as number)))
       await db.table(name).bulkPut(rows)
     }
+    await addDishes(db.entries)
   })
 }
 

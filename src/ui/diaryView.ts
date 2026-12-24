@@ -1,19 +1,22 @@
 import { addDays, dayHeading, dayTitle, fromDay, isDay, periodRange, toDay, type Day } from '../core/dates'
 import { drinkUnit } from '../core/drinks'
+import { groupDishes } from '../core/dish'
 import { fastingState, formatDuration, type Fast } from '../core/fasting'
 import type { Goals } from '../core/goals'
 import { NUTRIENT_LABELS } from '../core/nutrition'
+import { addUp } from '../core/totals'
 import { db, MEALS, newId } from '../data/db'
 import { emptyDay, entryNutrients, getGoals, loadDays, type DayData } from '../data/days'
 import { activityView } from './activityView'
 import { openStepsSheet, openWaterSheet, openWeightSheet } from './addSheet'
 import { addView } from './addView'
+import { dishView } from './dishView'
 import { button, formatNumber, h, iconButton } from './dom'
 import { entryView } from './entryView'
 import { getPlan } from './fastingView'
 import { goalsView } from './goalsView'
 import { icon, mealPicture, ring } from './icons'
-import { formatAmount, formatNutrient, MACROS, MEAL_LABELS, totalsTable } from './labels'
+import { formatAmount, formatNutrient, formatTotal, MACROS, MEAL_LABELS, totalsTable } from './labels'
 import { glide } from './motion'
 import { depth, onNewDay, open, refresh, replace, type View } from './router'
 import { statusCard, statusStart } from './statusCard'
@@ -122,10 +125,13 @@ export async function diaryView(): Promise<View> {
       h('div', { className: 'meal-head' }, h('span', { className: `meal-badge ${meal}` }, mealPicture(meal)),
         h('div', {}, h('h2', {}, MEAL_LABELS[meal]), entries.length > 0 && h('p', { className: 'muted' }, `${kcal.includes(null) ? 'mind. ' : ''}${formatNumber(sum, 0)} kcal`)),
         h('button', { type: 'button', className: 'round add', 'aria-label': `${MEAL_LABELS[meal]}: hinzufügen`, onclick: add }, icon('plus'))),
-      entries.length > 0 && h('ul', { className: 'products' }, ...entries.map((entry, index) => h('li', {},
-        h('button', { type: 'button', onclick: () => open(() => entryView(entry.id)) },
-          h('span', {}, entry.name, h('small', {}, formatAmount(entry.amount, drinkUnit(entry)) + (entry.estimated ? ', geschätzt' : ''))),
-          h('span', { className: 'kcal' }, formatNutrient('kcal', kcal[index]!)))))))
+      entries.length > 0 && h('ul', { className: 'products' }, ...groupDishes(entries).map(({ dish, entries: [entry, ...others] }) => h('li', {}, dish
+        ? h('button', { type: 'button', onclick: () => open(() => dishView(day, dish.id)) },
+          h('span', {}, dish.name, h('small', {}, `${others.length === 0 ? '1 Bestandteil' : `${others.length + 1} Bestandteile`}, geschätzt`)),
+          h('span', { className: 'kcal' }, formatTotal('kcal', addUp([entry!, ...others].map(entryNutrients)).kcal)))
+        : h('button', { type: 'button', onclick: () => open(() => entryView(entry!.id)) },
+          h('span', {}, entry!.name, h('small', {}, formatAmount(entry!.amount, drinkUnit(entry!)) + (entry!.estimated ? ', geschätzt' : ''))),
+          h('span', { className: 'kcal' }, formatNutrient('kcal', entryNutrients(entry!).kcal)))))))
   })
 
   // Counts down on its own while the diary is open.

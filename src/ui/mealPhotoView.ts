@@ -1,5 +1,6 @@
 import { isDay } from '../core/dates'
 import { MAX_GRAMS, type Estimate, type Guess } from '../core/estimate'
+import { dishParts, nameDish } from '../core/dish'
 import { drinkUnit } from '../core/drinks'
 import { emptyNutrients, findIssues, NUTRIENT_LABELS, NUTRIENTS } from '../core/nutrition'
 import { addUp, scale } from '../core/totals'
@@ -29,7 +30,7 @@ export function mealPhotoView(target: DiaryTarget): View {
   const stage = h('div', { className: 'photo-stage' })
   const retry = h('div', { className: 'stack', hidden: true })
 
-  const review = (items: Estimate[]) => { const canvas = photo!; replace(() => estimateView(canvas, items, target)) }
+  const review = (items: Estimate[], dish = '') => { const canvas = photo!; replace(() => estimateView(canvas, items, dish, target)) }
   const estimate = async () => {
     const current = request = new AbortController()
     retry.hidden = true
@@ -51,7 +52,7 @@ export function mealPhotoView(target: DiaryTarget): View {
     if (gone || current !== request) return
     cancel.hidden = true
     stage.classList.remove('busy')
-    if ('items' in result) return review(result.items)
+    if ('items' in result) return review(result.items, result.dish)
     status.textContent = FAILURES[result.failure]
     retry.hidden = false
   }
@@ -90,7 +91,7 @@ export function mealPhotoView(target: DiaryTarget): View {
 }
 
 /** Every estimated food is checked and corrected here before it goes into the diary. */
-function estimateView(photo: HTMLCanvasElement, items: Estimate[], target: DiaryTarget): View {
+function estimateView(photo: HTMLCanvasElement, items: Estimate[], dishName: string, target: DiaryTarget): View {
   let { meal } = target
   let saving = false
   const list = h('div')
@@ -100,7 +101,12 @@ function estimateView(photo: HTMLCanvasElement, items: Estimate[], target: Diary
   // Reads all fields of one food again and returns the first one that is not usable.
   const checks = new Map<Estimate, () => HTMLInputElement | null>()
 
-  const update = () => { total.replaceChildren(formatTotal('kcal', addUp(items.map((item) => scale(item.per, item.unit, item.grams))).kcal), h('small', {}, ' geschätzt')) }
+  // Two or more foods become one dish. Drinks stay beside it.
+  const parts = () => dishParts(items.map((item) => ({ ...item, amount: item.grams })))
+  const dish = h('input', { id: 'dish', value: dishName, autocomplete: 'off', maxLength: 200 })
+  const dishField = h('div', { className: 'text-field' }, h('label', { htmlFor: 'dish' }, 'Gericht'), dish)
+
+  const update = () => { dishField.hidden = items.length < 2 || parts().length < 2; dish.placeholder = nameDish(parts()); total.replaceChildren(formatTotal('kcal', addUp(items.map((item) => scale(item.per, item.unit, item.grams))).kcal), h('small', {}, ' geschätzt')) }
 
   function card(item: Estimate, index: number): HTMLElement {
     const id = (name: string) => `${name}-${index}`
@@ -166,8 +172,10 @@ function estimateView(photo: HTMLCanvasElement, items: Estimate[], target: Diary
     if (!isDay(date.value)) return date.focus()
     saving = true
     const now = Date.now()
+    const inDish = parts().length > 1 ? { id: newId(), name: dish.value.trim() || nameDish(parts()) } : null
     const entries = items.map((item, index): Entry => ({
       id: newId(), date: date.value, meal, key: `photo:${newId()}`, name: item.name.trim(), unit: drinkUnit(item), amount: item.grams, per: item.per, createdAt: now + index, estimated: true, guess: guesses.get(item) ?? null,
+      ...(inDish && drinkUnit(item) !== 'ml' && { dish: inDish }),
     }))
     await db.entries.bulkAdd(entries)
     backTo(target.depth)
@@ -177,7 +185,7 @@ function estimateView(photo: HTMLCanvasElement, items: Estimate[], target: Diary
   return {
     element: h('main', {}, header('Schätzung prüfen', back), photo, total,
       h('p', { className: 'notice warn' }, 'Nur geschätzt. Mengen bitte prüfen.'),
-      list, iconButton('plus', 'Speise', () => { items.push({ name: '', grams: 0, unit: 'g', per: emptyNutrients() }); show() }),
+      dishField, list, iconButton('plus', 'Speise', () => { items.push({ name: '', grams: 0, unit: 'g', per: emptyNutrients() }); show() }),
       choice('Mahlzeit', MEALS.map((key) => [key, MEAL_LABELS[key]]), meal, (value) => { meal = value }),
       h('div', { className: 'date-row' }, h('label', { htmlFor: 'date' }, 'Tag'), date),
       error, h('div', { className: 'stack' }, button('Ins Tagebuch', () => void save(), 'primary'))),

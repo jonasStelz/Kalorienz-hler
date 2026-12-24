@@ -1,5 +1,6 @@
 import { periodRange, periodTitle, shiftPeriod, toDay, type Day, type Period } from '../core/dates'
 import { goalFor, mean, MEASURES, series, type Measure } from '../core/stats'
+import { groupDishes } from '../core/dish'
 import { drinkUnit } from '../core/drinks'
 import { emptyDay, getGoals, loadDays } from '../data/days'
 import { db } from '../data/db'
@@ -50,7 +51,8 @@ export async function statsView(): Promise<View> {
         energy > 0 && !carbs.partial && !protein.partial && !fat.partial && h('div', { className: 'energy-split' }, h('h2', {}, 'Woher die Energie kommt'),
           h('div', { className: 'split-bar', 'aria-hidden': 'true' }, ...MACROS.map((key) => h('i', { className: key, style: `flex:${part(key)}` }))),
           h('dl', { className: 'macro-tiles' }, ...MACROS.map((key) => h('div', { className: key }, h('dt', {}, NUTRIENT_LABELS[key]), h('dd', {}, `${formatNumber(part(key), 0)} %`))))),
-        h('ul', { className: 'plain' }, ...data.entries.map((entry) => h('li', {}, `${MEAL_LABELS[entry.meal]}: ${entry.name}, ${formatAmount(entry.amount, drinkUnit(entry))}${entry.estimated ? ', geschätzt' : ''}`)))),
+        h('ul', { className: 'plain' }, ...groupDishes(data.entries).map(({ dish, entries: [entry] }) => h('li', {},
+          `${MEAL_LABELS[entry!.meal]}: ${dish ? dish.name : `${entry!.name}, ${formatAmount(entry!.amount, drinkUnit(entry!))}`}${entry!.estimated ? ', geschätzt' : ''}`)))),
       facts.some(([, value]) => value) && h('section', { className: 'card' }, h('dl', {}, ...facts.flatMap(([key, value]) => (value ? [h('dt', {}, key), h('dd', {}, value)] : []))))) }
   }
 

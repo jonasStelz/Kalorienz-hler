@@ -1,6 +1,7 @@
-import type { Guess } from '../core/estimate'
 import Dexie, { type EntityTable } from 'dexie'
 import type { Day } from '../core/dates'
+import { findDishes, type Dish } from '../core/dish'
+import type { Guess } from '../core/estimate'
 import type { Fast } from '../core/fasting'
 import type { Basis, Extras, Nutrients } from '../core/nutrition'
 import type { Ingredient, Unit } from '../core/totals'
@@ -36,7 +37,7 @@ export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 export type Meal = (typeof MEALS)[number]
 
 /** Diary entry with a copy of the values, so later changes to a food do not rewrite the past. */
-export interface Entry { id: string; date: Day; meal: Meal; key: string; name: string; unit: Unit; amount: number; per: Nutrients; createdAt: number; /** Guessed from a meal photo. */ estimated?: boolean; /** What was guessed before any correction. null: do not learn from it. */ guess?: Guess | null }
+export interface Entry { id: string; date: Day; meal: Meal; key: string; name: string; unit: Unit; amount: number; per: Nutrients; createdAt: number; /** Guessed from a meal photo. */ estimated?: boolean; /** What was guessed before any correction. null: do not learn from it. */ guess?: Guess | null; /** Set when the entry is one part of a photographed dish. */ dish?: Dish }
 
 export interface Recipe { id: string; name: string; portions: number; ingredients: Ingredient[]; updatedAt: number; /** Small JPEG as a data URL. */ image?: string; /** Imported ingredients that are not counted. */ skipped?: string[] }
 export interface Water { id: string; date: Day; ml: number; at: number }
@@ -79,6 +80,14 @@ db.version(2).stores({
   await transaction.table('prefs').bulkPut(products.map((product): FoodPrefs => (
     { key: product.code, favorite: 0, portions: [], lastAmount: product.lastAmount ?? null, lastUsed: product.savedAt })))
 })
+// Entries of one photo become one dish.
+db.version(3).upgrade((transaction) => addDishes(transaction.table('entries') as unknown as typeof db.entries))
+
+/** Also for backups from before dishes were stored. */
+export async function addDishes(table: EntityTable<Entry, 'id'>): Promise<void> {
+  const dishes = findDishes(await table.where('key').startsWith('photo:').toArray())
+  await table.where('id').anyOf([...dishes.keys()]).modify((entry) => { entry.dish = dishes.get(entry.id)! })
+}
 
 export const newId = () => crypto.randomUUID()
 

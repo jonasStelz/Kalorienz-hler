@@ -8,15 +8,18 @@ export const MAX_GRAMS = 5000
 const amount = (value: unknown, max: number): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max ? value : null
 
+/** What is on a photo. The name of the whole dish is empty if there is none. */
+export interface MealEstimate { dish: string; items: Estimate[] }
+
 /**
- * Reads the answer of an image recognition: {"items":[{"name","drink","grams","kcal","fat","carbs","sugar","protein","salt"}]}
+ * Reads the answer of an image recognition: {"dish","items":[{"name","drink","grams","kcal","fat","carbs","sugar","protein","salt"}]}
  * with the values for the estimated amount, not per 100 g. Text around the JSON is ignored.
  * Unusable items are left out and unusable values are unknown. null means there is no such answer in the text.
  */
-export function parseEstimates(text: string): Estimate[] | null {
+export function parseEstimates(text: string): MealEstimate | null {
   let answer: unknown
   try { answer = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) } catch { return null }
-  const items = (answer as { items?: unknown } | null)?.items
+  const { items, dish } = (answer ?? {}) as { items?: unknown; dish?: unknown }
   if (!Array.isArray(items)) return null
   const estimates: Estimate[] = []
   for (const item of items.slice(0, 30) as Record<string, unknown>[]) {
@@ -30,7 +33,7 @@ export function parseEstimates(text: string): Estimate[] | null {
     }
     estimates.push({ name, grams, unit: item.drink === true ? 'ml' : 'g', per })
   }
-  return estimates
+  return { dish: typeof dish === 'string' ? dish.trim().slice(0, 200) : '', items: estimates }
 }
 
 /** An estimate as it came, with the energy per 100 g. */
