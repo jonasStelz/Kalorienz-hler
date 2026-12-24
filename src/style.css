@@ -355,6 +355,8 @@ figure { margin: 12px 0; }
 .ingredients .chip-remove { min-height: 44px; padding: 0; background: none; color: var(--muted); }
 .licenses { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; }
 .meal-photo { display: block; max-width: 100%; max-height: 40vh; margin: 0 auto; border-radius: 22px; }
+.photo-stage { position: relative; width: fit-content; margin: 0 auto; border-radius: 22px; overflow: hidden; }
+.photo-stage.busy::after { content: ''; position: absolute; left: 6%; right: 6%; top: 50%; height: 3px; border-radius: 2px; background: var(--signal); box-shadow: 0 0 18px 5px var(--signal); }
 
 /* Camera and photos */
 .scan { position: fixed; inset: 0; max-width: none; padding: 0; background: #000; color: #fff; }
@@ -420,7 +422,7 @@ figure { margin: 12px 0; }
   .sheet { animation: up .34s cubic-bezier(.2, .9, .25, 1); }
   .sheet::backdrop { animation: fade .25s; }
   .toast { animation: rise .3s cubic-bezier(.2, .9, .25, 1); }
-  .scan-frame::after { animation: sweep 2.2s ease-in-out infinite alternate; }
+  .scan-frame::after, .photo-stage.busy::after { animation: sweep 2.2s ease-in-out infinite alternate; }
   .tab-add:active span { transform: rotate(90deg); }
   .tab-add span { transition: transform .25s; }
 

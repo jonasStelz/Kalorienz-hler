@@ -23,7 +23,7 @@ export function mealPhotoView(target: DiaryTarget): View {
   let request: AbortController | null = null
   let photo: HTMLCanvasElement | null = null
   const status = h('p', { role: 'status' }, 'Ganzen Teller schräg von oben')
-  const stage = h('div')
+  const stage = h('div', { className: 'photo-stage' })
   const retry = h('div', { className: 'stack', hidden: true })
 
   const review = (items: Estimate[]) => { const canvas = photo!; replace(() => estimateView(canvas, items, target)) }
@@ -31,6 +31,7 @@ export function mealPhotoView(target: DiaryTarget): View {
     const current = request = new AbortController()
     retry.hidden = true
     cancel.hidden = false
+    stage.classList.add('busy')
     const startedAt = performance.now()
     const showTime = () => {
       const seconds = Math.floor((performance.now() - startedAt) / 1000)
@@ -45,6 +46,7 @@ export function mealPhotoView(target: DiaryTarget): View {
     void log('items' in result ? `Essensfoto: ${result.items.length} Speisen in ${seconds} s, ${result.model}` : `Essensfoto: ${result.failure} nach ${seconds} s ${result.detail}`)
     if (gone || current !== request) return
     cancel.hidden = true
+    stage.classList.remove('busy')
     if ('items' in result) return review(result.items)
     status.textContent = FAILURES[result.failure]
     retry.hidden = false
@@ -54,6 +56,7 @@ export function mealPhotoView(target: DiaryTarget): View {
     request = null
     retry.hidden = true
     cancel.hidden = true
+    stage.classList.remove('busy')
     status.textContent = 'Foto wird geladen …'
     try {
       const image = await loadImage(file)

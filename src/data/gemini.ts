@@ -7,8 +7,9 @@ export type EstimateResult = { items: Estimate[]; model: string } | Failure
 const API = 'https://generativelanguage.googleapis.com/v1beta/models'
 /** All had a free tier in autumn 2026. Limits count per model, so the next one is tried if one is used up, busy or retired. */
 const MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']
-/** Busy models often keep a request open for minutes without an answer, so the next model joins after this time. */
-const NEXT_MODEL_MS = 8_000
+/** Busy models often keep a request open for minutes without an answer, so the next model joins after this time.
+ * The last one is fast but estimates less carefully, so it waits longer. */
+const NEXT_MODEL_MS = [8_000, 16_000]
 const TIMEOUT_MS = 45_000
 
 // The person's own key. It stays out of the database, so it can never get into a backup file.
@@ -109,8 +110,8 @@ export function estimateMeal(jpeg: string, key: string, cancel?: AbortSignal): P
       clearTimeout(nextTimer)
       const model = MODELS[asked]
       if (!model) return
+      nextTimer = setTimeout(askNext, NEXT_MODEL_MS[asked])
       asked++
-      nextTimer = setTimeout(askNext, NEXT_MODEL_MS)
       void askModel(model, body, key, requests.signal).then((result) => {
         if (requests.signal.aborted) return
         if ('items' in result) return finish(result)
