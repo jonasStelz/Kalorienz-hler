@@ -41,7 +41,7 @@ export async function fastingView(): Promise<View> {
 
   const clock = h('p', { className: 'clock' })
   const caption = h('p', { className: 'clock-caption' })
-  const dial = ring(0, 7)
+  const dial = ring(0, 9)
   const from = h('strong')
   const until = h('strong')
   const times = h('div', { className: 'fast-times' }, h('div', {}, h('span', {}, 'Beginn'), from), h('div', {}, h('span', {}, 'Ziel'), until))
