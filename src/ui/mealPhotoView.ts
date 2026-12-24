@@ -5,7 +5,7 @@ import { addUp, scale } from '../core/totals'
 import { db, log, MEALS, newId, type Entry } from '../data/db'
 import { estimateMeal, getKey } from '../data/gemini'
 import { loadImage } from '../scan/decoder'
-import { button, choice, field, h, numberInput, pickImage, readNumber, toInput } from './dom'
+import { button, choice, field, h, iconButton, numberInput, pickImage, readNumber, toInput } from './dom'
 import { FAILURES, keyView } from './keyView'
 import { formatTotal, header, issueBox, MEAL_LABELS } from './labels'
 import { back, backTo, replace, type View } from './router'
@@ -22,7 +22,7 @@ export function mealPhotoView(target: DiaryTarget): View {
   let gone = false
   let run = 0
   let photo: HTMLCanvasElement | null = null
-  const status = h('p', { role: 'status' }, 'Fotografiere den ganzen Teller schräg von oben. Eine Gabel daneben hilft, die Menge zu schätzen.')
+  const status = h('p', { role: 'status' }, 'Ganzen Teller schräg von oben')
   const stage = h('div')
   const retry = h('div', { className: 'stack', hidden: true })
 
@@ -30,7 +30,7 @@ export function mealPhotoView(target: DiaryTarget): View {
   const estimate = async () => {
     const token = ++run
     retry.hidden = true
-    status.textContent = 'Das Essen wird geschätzt, das dauert einige Sekunden …'
+    status.textContent = 'Wird geschätzt …'
     const startedAt = performance.now()
     const result = await estimateMeal(photo!.toDataURL('image/jpeg', 0.85).split(',')[1]!, key)
     const seconds = ((performance.now() - startedAt) / 1000).toFixed(1)
@@ -63,8 +63,8 @@ export function mealPhotoView(target: DiaryTarget): View {
   const gallery = pickImage(false, (file) => void load(file))
   return {
     element: h('main', {}, header('Essen fotografieren', back), stage, status, retry,
-      h('div', { className: 'stack' }, button('Foto aufnehmen', () => camera.click(), 'primary'), button('Bild aus Galerie', () => gallery.click())),
-      h('p', { className: 'muted' }, 'Das Foto wird zur Auswertung an Google gesendet.'), camera, gallery),
+      h('div', { className: 'stack' }, iconButton('camera', 'Foto aufnehmen', () => camera.click(), 'primary'), iconButton('image', 'Galerie', () => gallery.click())),
+      h('p', { className: 'muted' }, 'Das Foto geht an Google.'), camera, gallery),
     leave() { gone = true },
   }
 }
@@ -121,7 +121,7 @@ function estimateView(photo: HTMLCanvasElement, items: Estimate[], target: Diary
       h('div', { className: 'text-field' }, h('label', { htmlFor: id('name') }, 'Speise'), name),
       field('Menge', grams, 'g'), energy!,
       h('details', {}, h('summary', {}, 'Weitere Nährwerte'), ...others), problems,
-      button('Entfernen', () => { items.splice(items.indexOf(item), 1); show() }, 'quiet'))
+      iconButton('trash', 'Entfernen', () => { items.splice(items.indexOf(item), 1); show() }, 'quiet'))
   }
 
   function show(): void {
@@ -153,8 +153,8 @@ function estimateView(photo: HTMLCanvasElement, items: Estimate[], target: Diary
 
   return {
     element: h('main', {}, header('Schätzung prüfen', back), photo, total,
-      h('p', { className: 'notice warn' }, 'Mengen, Öl und Soßen sind auf einem Foto schwer zu erkennen. Vergleiche jede Speise und korrigiere sie.'),
-      list, button('Speise hinzufügen', () => { items.push({ name: '', grams: 0, per: emptyNutrients() }); show() }),
+      h('p', { className: 'notice warn' }, 'Nur geschätzt. Mengen bitte prüfen.'),
+      list, iconButton('plus', 'Speise', () => { items.push({ name: '', grams: 0, per: emptyNutrients() }); show() }),
       choice('Mahlzeit', MEALS.map((key) => [key, MEAL_LABELS[key]]), meal, (value) => { meal = value }),
       h('div', { className: 'date-row' }, h('label', { htmlFor: 'date' }, 'Tag'), date),
       error, h('div', { className: 'stack' }, button('Ins Tagebuch', () => void save(), 'primary'))),

@@ -1,109 +1,177 @@
-import { addDays, dayTitle, isDay, toDay, type Day } from '../core/dates'
+import { addDays, dayTitle, fromDay, isDay, periodRange, toDay, type Day } from '../core/dates'
+import { fastingState, formatDuration, type Fast } from '../core/fasting'
+import type { Goals } from '../core/goals'
 import { NUTRIENT_LABELS } from '../core/nutrition'
 import { db, MEALS, newId } from '../data/db'
-import { emptyDay, entryNutrients, getGoals, loadDays } from '../data/days'
+import { emptyDay, entryNutrients, getGoals, loadDays, type DayData } from '../data/days'
 import { activityView } from './activityView'
+import { openStepsSheet, openWaterSheet, openWeightSheet } from './addSheet'
 import { addView } from './addView'
-import { button, field, formatNumber, h, numberInput, readNumber } from './dom'
+import { button, formatNumber, h, iconButton } from './dom'
 import { entryView } from './entryView'
-import { openScanner } from './flow'
+import { getPlan } from './fastingView'
 import { goalsView } from './goalsView'
-import { formatAmount, formatNutrient, formatTotal, MEAL_LABELS, totalsTable } from './labels'
-import { depth, onNewDay, open, refresh, type View } from './router'
-import { mealByTime } from './target'
+import { icon, mealPicture, ring } from './icons'
+import { formatAmount, formatNutrient, MACROS, MEAL_LABELS, totalsTable } from './labels'
+import { glide } from './motion'
+import { depth, onNewDay, open, refresh, replace, type View } from './router'
+import { statusCard, statusStart } from './statusCard'
+import { tab } from './tabs'
 
 // null follows the calendar, so the diary shows the new day after midnight.
 let chosen: Day | null = null
+export const diaryDay = (): Day => chosen ?? toDay()
 
-function meter(label: string, value: number, goal: number | null, text: string): HTMLElement {
-  const share = goal ? Math.min(100, (value / goal) * 100) : 0
-  return h('div', { className: `meter${goal && value > goal * 1.02 ? ' over' : ''}` },
-    h('div', { className: 'meter-text' }, h('span', {}, label), h('span', {}, text)),
-    goal !== null && h('div', { className: 'track' }, h('div', { className: 'fill', style: `width:${share}%` })))
+const GLASS = 250
+
+const energyGoal = (goals: Goals, data: DayData) => (goals.kcal === null ? null : goals.kcal + (goals.addActivity ? data.activityKcal : 0))
+const isOver = (value: number, goal: number | null) => goal !== null && value > goal * 1.02
+
+/** Known sum of the recorded activities. Unknown ones make it a lower bound. */
+function burned(data: DayData): string {
+  if (data.activities.length > 0 && data.activities.every((item) => item.kcal === null)) return 'unbekannt'
+  return (data.activities.some((item) => item.kcal === null) ? 'mind. ' : '') + formatNumber(data.activityKcal, 0)
 }
 
 export async function diaryView(): Promise<View> {
-  const day = chosen ?? toDay()
-  const [days, goals, lastWeight] = await Promise.all([
-    loadDays(day, day), getGoals(), db.weights.where('date').below(day).last(),
+  const day = diaryDay()
+  const today = toDay()
+  const [monday, sunday] = periodRange('week', day)
+  const [week, recent, recorded, goals, lastWeight, plan, fasts] = await Promise.all([
+    loadDays(monday, sunday), loadDays(statusStart(today), today), db.entries.orderBy('date').uniqueKeys(), getGoals(), db.weights.where('date').below(day).last(), getPlan(), db.fasts.orderBy('start').reverse().limit(5).toArray(),
   ])
-  const data = days.get(day) ?? emptyDay()
+  const data = week.get(day) ?? emptyDay()
   const go = (target: Day) => { chosen = target === toDay() ? null : target; refresh() }
 
   const picker = h('input', { type: 'date', value: day, 'aria-label': 'Tag wählen', onchange: () => { if (isDay(picker.value)) go(picker.value) } })
-  const top = h('div', { className: 'day-bar' },
-    h('button', { type: 'button', 'aria-label': 'Tag zurück', onclick: () => go(addDays(day, -1)) }, '‹'),
-    h('label', { className: 'day-title' }, h('h1', {}, dayTitle(day)), picker),
-    h('button', { type: 'button', 'aria-label': 'Tag vor', onclick: () => go(addDays(day, 1)) }, '›'))
+  const top = h('header', { className: 'main day-head' },
+    h('label', { className: 'day-title' }, h('h1', {}, dayTitle(day)), h('span', {}, fromDay(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })), picker),
+    day !== today && button('Heute', () => go(toDay()), 'small'),
+    h('button', { type: 'button', className: 'round', 'aria-label': 'Woche zurück', onclick: () => go(addDays(day, -7)) }, icon('back')),
+    h('button', { type: 'button', className: 'round', 'aria-label': 'Woche vor', onclick: () => go(addDays(day, 7)) }, icon('next')))
+
+  const strip = h('div', { className: 'week', role: 'group', 'aria-label': 'Woche' }, ...Array.from({ length: 7 }, (_, index) => {
+    const date = addDays(monday, index)
+    const item = week.get(date)
+    const eaten = item?.totals.kcal.value ?? 0
+    const goal = item ? energyGoal(goals, item) : goals.kcal
+    const weekday = fromDay(date).toLocaleDateString('de-DE', { weekday: 'short' })
+    const share = goal ? eaten / goal : eaten > 0 ? 1 : 0
+    return h('button', { type: 'button', className: date === today ? 'today' : '', 'aria-pressed': String(date === day), 'aria-label': `${dayTitle(date)}, ${eaten > 0 ? `${formatNumber(eaten, 0)} kcal` : 'nichts eingetragen'}`, onclick: () => go(date) },
+      weekday, h('span', { className: `week-ring${isOver(eaten, goal) ? ' over' : ''}` }, ring(share, 9).element, String(Number(date.slice(8)))))
+  }))
+  let touchX: number | null = null
+  strip.addEventListener('touchstart', (event) => { touchX = event.touches[0]!.clientX }, { passive: true })
+  strip.addEventListener('touchend', (event) => {
+    const moved = touchX === null ? 0 : event.changedTouches[0]!.clientX - touchX
+    if (Math.abs(moved) > 60) go(addDays(day, moved > 0 ? -7 : 7))
+  })
 
   const { totals } = data
-  const goal = goals.kcal === null ? null : goals.kcal + (goals.addActivity ? data.activityKcal : 0)
+  const goal = energyGoal(goals, data)
   const rest = goal === null ? null : goal - totals.kcal.value
-  const summary = h('section', { className: 'card summary' },
-    h('p', { className: 'hero' }, (rest === null ? totals.kcal.partial : totals.kcal.partial && rest < 0) && h('small', {}, 'mind. '),
-      formatNumber(Math.abs(rest ?? totals.kcal.value), 0), h('small', {}, rest === null ? ' kcal gegessen' : rest >= 0 ? ' kcal übrig' : ' kcal über dem Ziel')),
-    goal !== null && meter('Gegessen', totals.kcal.value, goal, `${formatTotal('kcal', totals.kcal)} von ${formatNumber(goal, 0)}`),
-    h('div', { className: 'macros' }, ...(['carbs', 'protein', 'fat'] as const).map((key) =>
-      meter(NUTRIENT_LABELS[key], totals[key].value, goals[key], formatTotal(key, totals[key]) + (goals[key] === null ? '' : ` / ${goals[key]}`)))),
-    goals.addActivity && data.activityKcal > 0 && h('p', { className: 'muted' }, `Ziel enthält ${formatNumber(data.activityKcal, 0)} kcal aus Aktivitäten.`),
-    totals.kcal.partial && h('p', { className: 'muted' }, 'Bei mindestens einem Eintrag fehlt die Energie, der wahre Wert ist also höher.'),
-    data.entries.length > 0 && h('details', {}, h('summary', {}, 'Alle Nährwerte des Tages'), totalsTable('Summe', totals)),
-    goals.kcal === null && button('Tagesziel festlegen', () => open(goalsView)))
+  const atLeast = totals.kcal.partial ? 'mind. ' : ''
+  const status = statusCard({
+    today, recorded: new Set(recorded as Day[]), weights: [...recent.values()].flatMap((item) => (item.weight ? [item.weight] : [])).sort((a, b) => (a.date < b.date ? -1 : 1)),
+    points: Array.from({ length: 30 }, (_, index) => {
+      const date = addDays(today, index - 29)
+      const item = recent.get(date)
+      const known = item !== undefined && item.entries.length > 0
+      return { day: date, kcal: known ? item.totals.kcal.value : null, partial: known && item.totals.kcal.partial, goal: item ? energyGoal(goals, item) : goals.kcal }
+    }),
+  })
+
+  // Numbers and rings move from the last shown state, so an added food is seen arriving.
+  const dial = ring(0, 9)
+  const restText = h('strong')
+  const eatenText = h('strong')
+  glide('dial', goal ? totals.kcal.value / goal : 0, dial.set)
+  glide('rest', Math.abs(rest ?? totals.kcal.value), (value) => { restText.textContent = formatNumber(value, 0) })
+  glide('eaten', totals.kcal.value, (value) => { eatenText.textContent = atLeast + formatNumber(value, 0) })
+  const bar = (key: string, share: number) => {
+    const fill = h('div', { className: 'fill' })
+    glide(`bar-${key}`, Math.min(1, share), (value) => { fill.style.width = `${value * 100}%` })
+    return h('div', { className: 'track' }, fill)
+  }
+  const summary = h('section', { className: `hero${isOver(totals.kcal.value, goal) ? ' over' : ''}` },
+    h('div', { className: 'energy' },
+      h('p', { className: 'side' }, eatenText, 'gegessen'),
+      h('div', { className: 'gauge' }, dial.element,
+        h('p', {}, restText, rest === null ? 'kcal gegessen' : rest >= 0 ? 'kcal übrig' : 'kcal über Ziel')),
+      h('p', { className: 'side' }, h('strong', {}, burned(data)), 'verbrannt')),
+    goal === null
+      ? button('Tagesziel festlegen', () => open(goalsView), 'primary')
+      : h('p', { className: 'muted goal-line' }, `Ziel ${formatNumber(goal, 0)} kcal`))
+  const macros = h('section', { className: 'card' }, h('div', { className: 'macros' }, ...MACROS.map((key) => {
+      const target = goals[key]
+      return h('div', { className: `macro ${key}${isOver(totals[key].value, target) ? ' over' : ''}` }, h('span', {}, NUTRIENT_LABELS[key]),
+        bar(key, target ? totals[key].value / target : 0),
+        h('p', {}, h('strong', {}, (totals[key].partial ? 'mind. ' : '') + formatNumber(totals[key].value, 0)), target === null ? ' g' : ` / ${formatNumber(target, 0)} g`))
+    })),
+    data.entries.length > 0 && h('details', {}, h('summary', {}, 'Alle Nährwerte'), totalsTable('Summe des Tages', totals)))
 
   const meals = MEALS.map((meal) => {
     const entries = data.entries.filter((entry) => entry.meal === meal)
     const kcal = entries.map((entry) => entryNutrients(entry).kcal)
     const sum = kcal.reduce<number>((total, value) => total + (value ?? 0), 0)
+    const add = () => { const target = { kind: 'diary' as const, date: day, meal, depth: depth() }; open(() => addView(target)) }
     return h('section', { className: 'card meal' },
-      h('div', { className: 'card-head' }, h('h2', {}, MEAL_LABELS[meal]),
-        entries.length > 0 && h('span', { className: 'muted' }, `${kcal.includes(null) ? 'mind. ' : ''}${formatNumber(sum, 0)} kcal`),
-        h('button', { type: 'button', className: 'add', 'aria-label': `${MEAL_LABELS[meal]}: hinzufügen`, onclick: () => {
-          const target = { kind: 'diary' as const, date: day, meal, depth: depth() }
-          open(() => addView(target))
-        } }, '+')),
+      h('div', { className: 'meal-head' }, h('span', { className: `meal-badge ${meal}` }, mealPicture(meal)),
+        h('div', {}, h('h2', {}, MEAL_LABELS[meal]), entries.length > 0 && h('p', { className: 'muted' }, `${kcal.includes(null) ? 'mind. ' : ''}${formatNumber(sum, 0)} kcal`)),
+        h('button', { type: 'button', className: 'round add', 'aria-label': `${MEAL_LABELS[meal]}: hinzufügen`, onclick: add }, icon('plus'))),
       entries.length > 0 && h('ul', { className: 'products' }, ...entries.map((entry, index) => h('li', {},
         h('button', { type: 'button', onclick: () => open(() => entryView(entry.id)) },
           h('span', {}, entry.name, h('small', {}, formatAmount(entry.amount, entry.unit) + (entry.estimated ? ', geschätzt' : ''))),
           h('span', { className: 'kcal' }, formatNutrient('kcal', kcal[index]!)))))))
   })
 
-  const addWater = async (ml: number) => { await db.water.add({ id: newId(), date: day, ml, at: Date.now() }); refresh() }
-  const ownWater = numberInput('water', null, { placeholder: 'andere Menge' })
-  const water = h('section', { className: 'card' },
-    h('div', { className: 'card-head' }, h('h2', {}, 'Wasser')),
-    meter('Getrunken', data.waterMl, goals.water, `${formatNumber(data.waterMl, 0)}${goals.water === null ? '' : ` von ${formatNumber(goals.water, 0)}`} ml`),
-    h('div', { className: 'chips' }, ...[200, 300, 500].map((ml) => button(`+ ${ml} ml`, () => void addWater(ml)))),
-    h('form', { className: 'row', noValidate: true, onsubmit: (event: Event) => {
-      event.preventDefault()
-      const ml = readNumber(ownWater, 1, 5000)
-      if (ml) void addWater(ml)
-    } }, ownWater, h('button', { type: 'submit' }, 'Hinzufügen')),
-    data.water.length > 0 && button(`Letzte Menge entfernen (${formatNumber(data.water.at(-1)!.ml, 0)} ml)`, () => void db.water.delete(data.water.at(-1)!.id).then(refresh), 'quiet'))
-
-  // Valid input is stored at once, so closing the app in the middle loses nothing.
-  const bodyError = h('p', { className: 'error', role: 'alert' })
-  const bodyField = (id: string, value: number | undefined, [min, max]: [number, number], store: (value: number | null) => unknown, props = {}) => {
-    const input = numberInput(id, value, { ...props,
-      oninput: () => { const next = readNumber(input, min, max); input.removeAttribute('aria-invalid'); if (next !== undefined) store(next) },
-      onchange: () => { bodyError.textContent = readNumber(input, min, max) === undefined ? `Erlaubt sind ${formatNumber(min, 0)} bis ${formatNumber(max, 0)}.` : '' } })
-    return input
+  // Counts down on its own while the diary is open.
+  const fastText = h('span')
+  const fastRing = ring(0, 12)
+  const finished = fasts.find((fast): fast is Fast & { end: number } => fast.end !== null)
+  const running = fasts.find((fast) => fast.end === null)
+  const tick = () => {
+    const state = fastingState(running, finished, plan, Date.now())
+    const [title, text, share] = state.phase === 'fasting'
+      ? [`Fasten seit ${formatDuration(state.elapsed)}`, state.reached ? 'Ziel erreicht' : `Noch ${formatDuration(state.goalAt - Date.now() + 59_999)}`, state.progress]
+      : state.phase === 'eating' && !state.over ? ['Essensfenster offen', `Noch ${formatDuration(state.until - Date.now() + 59_999)}`, 0]
+        : ['Fasten', `Rhythmus ${formatNumber(plan.fastHours, 1)}:${formatNumber(plan.eatHours, 1)}`, 0]
+    fastText.replaceChildren(h('strong', {}, title), h('small', {}, text))
+    fastRing.set(share)
   }
-  const weight = bodyField('weight', data.weight?.kg, [20, 400], (kg) => (kg === null ? db.weights.delete(day) : db.weights.put({ date: day, kg })),
-    { placeholder: lastWeight ? formatNumber(lastWeight.kg, 1) : '' })
-  const steps = bodyField('steps', data.steps?.count, [0, 200_000], (count) => (count === null ? db.steps.delete(day) : db.steps.put({ date: day, count: Math.round(count) })),
-    { inputMode: 'numeric' })
-  const body = h('section', { className: 'card' }, h('h2', {}, 'Körper und Bewegung'),
-    field('Gewicht', weight, 'kg'), field('Schritte', steps), bodyError,
-    h('ul', { className: 'products' }, ...data.activities.map((activity) => h('li', {}, h('button', { type: 'button', onclick: () => open(() => activityView(day, activity)) },
-      h('span', {}, activity.name, activity.minutes !== null && h('small', {}, `${formatNumber(activity.minutes, 0)} min`)), h('span', { className: 'kcal' }, formatNutrient('kcal', activity.kcal)))))),
-    button('Aktivität eintragen', () => open(() => activityView(day))))
+  tick()
+  const timer = window.setInterval(tick, 20_000)
+  const fasting = day === today && h('button', { type: 'button', className: 'card fast-row', onclick: () => replace(tab(1)) }, h('span', { className: 'fast-ring' }, fastRing.element, icon('clock')), fastText, icon('next'))
+
+  // One glass per 250 ml; the goal decides how many there are.
+  const count = Math.min(12, Math.max(1, Math.ceil((goals.water ?? 2000) / GLASS)))
+  const full = Math.floor(data.waterMl / GLASS)
+  const water = h('section', { className: 'card water' },
+    h('div', { className: 'card-head' }, h('h2', {}, 'Wasser'),
+      h('p', {}, h('strong', {}, `${formatNumber(data.waterMl / 1000, 2)} l`), goals.water === null ? '' : ` / ${formatNumber(goals.water / 1000, 2)} l`)),
+    h('div', { className: 'glasses' }, ...Array.from({ length: count }, (_, index) => h('span', { className: index < full ? 'full' : '' }))),
+    h('div', { className: 'row' },
+      h('button', { type: 'button', className: 'round', disabled: data.water.length === 0, 'aria-label': 'Letzte Menge entfernen', onclick: () => void db.water.delete(data.water.at(-1)!.id).then(refresh) }, icon('undo')),
+      ...[GLASS, 500].map((ml) => iconButton('plus', `${ml} ml`, () => void db.water.add({ id: newId(), date: day, ml, at: Date.now() }).then(refresh), 'grow')),
+      h('button', { type: 'button', className: 'round', 'aria-label': 'Andere Menge', onclick: () => openWaterSheet(day) }, icon('keypad'))))
+
+  const body = h('div', { className: 'pair' },
+    h('button', { type: 'button', className: 'card measure', onclick: () => void openWeightSheet(day) }, h('span', {}, icon('scale'), 'Gewicht'),
+      h('strong', { className: data.weight ? '' : 'empty' }, data.weight ? `${formatNumber(data.weight.kg, 1)} kg` : 'Eintragen'),
+      h('small', {}, lastWeight ? `zuletzt ${formatNumber(lastWeight.kg, 1)} kg` : 'noch kein Wert')),
+    h('button', { type: 'button', className: 'card measure', onclick: () => void openStepsSheet(day) }, h('span', {}, icon('steps'), 'Schritte'),
+      h('strong', { className: data.steps ? '' : 'empty' }, data.steps ? formatNumber(data.steps.count, 0) : 'Eintragen'), h('small', {}, dayTitle(day))))
+  const activities = h('section', { className: 'card meal' },
+    h('div', { className: 'meal-head' }, h('span', { className: 'meal-badge activity' }, icon('flame')),
+      h('div', {}, h('h2', {}, 'Aktivität'), data.activities.length > 0 && h('p', { className: 'muted' }, `${burned(data)}${burned(data) === 'unbekannt' ? '' : ' kcal'}`)),
+      h('button', { type: 'button', className: 'round add', 'aria-label': 'Aktivität eintragen', onclick: () => open(() => activityView(day)) }, icon('plus'))),
+    data.activities.length > 0 && h('ul', { className: 'products' }, ...data.activities.map((activity) => h('li', {}, h('button', { type: 'button', onclick: () => open(() => activityView(day, activity)) },
+      h('span', {}, activity.name, activity.minutes !== null && h('small', {}, `${formatNumber(activity.minutes, 0)} min`)), h('span', { className: 'kcal' }, formatNutrient('kcal', activity.kcal)))))))
 
   // A new day starts with today, whatever was chosen before.
   const stopDayCheck = onNewDay(() => { chosen = null; refresh() })
   return {
-    element: h('main', {}, top, summary,
-      button('Strichcode scannen', () => openScanner({ kind: 'diary', date: day, meal: mealByTime(), depth: depth() }), 'primary scan-button'),
-      ...meals, water, body),
-    leave: stopDayCheck,
+    element: h('main', {}, top, strip, summary, status, macros, fasting, h('h2', { className: 'group' }, 'Mahlzeiten'), ...meals, h('h2', { className: 'group' }, 'Wasser und Körper'), water, body, activities),
+    leave: () => { stopDayCheck(); clearInterval(timer) },
   }
 }

@@ -1,6 +1,6 @@
 import { dayTitle, type Day } from '../core/dates'
 import { db, newId, type Activity } from '../data/db'
-import { button, field, h, numberInput, readNumber } from './dom'
+import { button, field, h, iconButton, numberInput, readNumber } from './dom'
 import { header } from './labels'
 import { back, type View } from './router'
 
@@ -22,9 +22,8 @@ export async function activityView(day: Day, activity?: Activity): Promise<View>
       h('form', { noValidate: true, onsubmit: (event: Event) => void save(event) },
         h('div', { className: 'text-field' }, h('label', { htmlFor: 'name' }, 'Was hast du gemacht?'), name),
         h('div', { className: 'chips' }, ...known.map((text) => button(text, () => { name.value = text }))),
-        field('Dauer', minutes, 'min'), field('Verbrauch', kcal, 'kcal'),
-        h('p', { className: 'muted' }, 'Den Verbrauch kannst du von Uhr oder Trainingsgerät übernehmen oder leer lassen.'),
+        h('section', { className: 'card fields' }, field('Dauer', minutes, 'min'), field('Verbrauch', kcal, 'kcal')),
         h('button', { type: 'submit', className: 'primary' }, 'Speichern')),
-      activity && h('div', { className: 'stack' }, button('Aktivität löschen', () => void db.activities.delete(activity.id).then(back), 'quiet'))),
+      activity && h('div', { className: 'stack' }, iconButton('trash', 'Löschen', () => void db.activities.delete(activity.id).then(back)))),
   }
 }

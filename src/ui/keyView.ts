@@ -35,18 +35,18 @@ export function keyView(onSaved: () => void = refresh): View {
   }
   return {
     element: h('main', {}, header('Essen per Foto', back),
-      h('p', {}, 'Google Gemini schätzt aus einem Foto Speisen, Mengen und Nährwerte. Dafür brauchst du einmalig einen kostenlosen Schlüssel von Google, ab 18 Jahren.'),
+      h('p', {}, 'Google schätzt dein Essen aus einem Foto. Einmalig einrichten, kostenlos, ab 18.'),
       saved && h('p', { className: 'notice' }, 'Ein Schlüssel ist gespeichert.'),
       h('ol', {},
         h('li', {}, h('a', { href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noreferrer' }, 'Google AI Studio öffnen'), ' und mit deinem Google-Konto anmelden.'),
-        h('li', {}, 'Auf „API-Schlüssel erstellen“ tippen und den Schlüssel kopieren. Keine Zahlungsdaten hinterlegen, dann entstehen keine Kosten.'),
-        h('li', {}, 'Den Schlüssel hier einfügen.')),
+        h('li', {}, '„API-Schlüssel erstellen“ und kopieren. Keine Zahlungsdaten hinterlegen.'),
+        h('li', {}, 'Hier einfügen.')),
       h('form', { noValidate: true, onsubmit: (event: Event) => void submit(event) },
         h('div', { className: 'text-field' }, h('label', { htmlFor: 'key' }, 'Schlüssel'), input), status, save),
       h('ul', { className: 'muted' },
-        h('li', {}, 'Der Schlüssel bleibt auf diesem Gerät und kommt nicht in die Sicherung. Gib ihn nicht weiter.'),
-        h('li', {}, 'Nur das Foto geht an Google, ohne Ortsangabe. Tagebuch und Körperdaten nicht. Fotografiere keine Gesichter oder Unterlagen mit.'),
-        h('li', {}, 'Es gelten die ', h('a', { href: 'https://ai.google.dev/gemini-api/terms', target: '_blank', rel: 'noreferrer' }, 'Bedingungen von Google'), '. Google kann das Gratis-Angebot jederzeit ändern.')),
+        h('li', {}, 'Der Schlüssel bleibt auf diesem Handy.'),
+        h('li', {}, 'Nur das Foto geht an Google, ohne Ortsangabe.'),
+        h('li', {}, 'Es gelten die ', h('a', { href: 'https://ai.google.dev/gemini-api/terms', target: '_blank', rel: 'noreferrer' }, 'Bedingungen von Google'), '.')),
       saved && confirmButton('Schlüssel entfernen', 'Wirklich entfernen?', () => { removeKey(); refresh() })),
   }
 }

@@ -1,16 +1,19 @@
-import { dayTitle, periodRange, periodTitle, shiftPeriod, toDay, type Day, type Period } from '../core/dates'
+import { periodRange, periodTitle, shiftPeriod, toDay, type Day, type Period } from '../core/dates'
 import { goalFor, mean, MEASURES, series, type Measure } from '../core/stats'
 import { emptyDay, getGoals, loadDays } from '../data/days'
 import { db } from '../data/db'
 import { chart } from './chart'
-import { choice, formatNumber, h } from './dom'
-import { formatAmount, header, MEAL_LABELS, totalsTable } from './labels'
+import { choice, formatNumber, h, onLayout } from './dom'
+import { icon } from './icons'
+import { formatAmount, header, MACROS, MEAL_LABELS, totalsTable } from './labels'
+import { NUTRIENT_LABELS } from '../core/nutrition'
 import { refresh, type View } from './router'
 
 const PERIODS: [Period, string][] = [['day', 'Tag'], ['week', 'Woche'], ['month', 'Monat'], ['year', 'Jahr']]
 let period: Period = 'week'
 let anchor: Day | null = null
 let measure: Measure = 'kcal'
+let chipScroll = 0
 
 export async function statsView(): Promise<View> {
   const day = anchor ?? toDay()
@@ -23,9 +26,9 @@ export async function statsView(): Promise<View> {
   const controls = [
     choice('Zeitraum', PERIODS, period, (value) => { period = value; refresh() }),
     h('div', { className: 'day-bar' },
-      h('button', { type: 'button', 'aria-label': 'Früher', onclick: () => go(shiftPeriod(period, day, -1)) }, '‹'),
+      h('button', { type: 'button', className: 'round', 'aria-label': 'Früher', onclick: () => go(shiftPeriod(period, day, -1)) }, icon('back')),
       h('h2', {}, periodTitle(period, day)),
-      h('button', { type: 'button', 'aria-label': 'Später', disabled: last >= toDay(), onclick: () => go(shiftPeriod(period, day, 1)) }, '›')),
+      h('button', { type: 'button', className: 'round', 'aria-label': 'Später', disabled: last >= toDay(), onclick: () => go(shiftPeriod(period, day, 1)) }, icon('next'))),
   ]
 
   if (period === 'day') {
@@ -38,11 +41,15 @@ export async function statsView(): Promise<View> {
     ]
     const { carbs, protein, fat } = data.totals
     const energy = carbs.value * 4 + protein.value * 4 + fat.value * 9
+    const part = (key: (typeof MACROS)[number]) => (data.totals[key].value * (key === 'fat' ? 900 : 400)) / energy
     return { element: h('main', {}, header('Auswertung'), ...controls,
-      data.entries.length === 0 ? h('p', { className: 'muted' }, `${dayTitle(day)} ist nichts gegessen eingetragen.`) : h('section', { className: 'card' },
-        totalsTable('Gegessen', data.totals),
-        energy > 0 && !carbs.partial && !protein.partial && !fat.partial && h('p', {}, `Energie aus Kohlenhydraten ${formatNumber((carbs.value * 400) / energy, 0)} %, Eiweiß ${formatNumber((protein.value * 400) / energy, 0)} %, Fett ${formatNumber((fat.value * 900) / energy, 0)} %.`),
-        h('ul', {}, ...data.entries.map((entry) => h('li', {}, `${MEAL_LABELS[entry.meal]}: ${entry.name}, ${formatAmount(entry.amount, entry.unit)}${entry.estimated ? ', geschätzt' : ''}`)))),
+      data.entries.length === 0 ? h('p', { className: 'empty-state' }, 'Noch nichts eingetragen') : h('section', { className: 'card' },
+        totalsTable('Gegessen', data.totals)),
+      data.entries.length > 0 && h('section', { className: 'card' },
+        energy > 0 && !carbs.partial && !protein.partial && !fat.partial && h('div', { className: 'energy-split' }, h('h2', {}, 'Woher die Energie kommt'),
+          h('div', { className: 'split-bar', 'aria-hidden': 'true' }, ...MACROS.map((key) => h('i', { className: key, style: `flex:${part(key)}` }))),
+          h('dl', { className: 'macro-tiles' }, ...MACROS.map((key) => h('div', { className: key }, h('dt', {}, NUTRIENT_LABELS[key]), h('dd', {}, `${formatNumber(part(key), 0)} %`))))),
+        h('ul', { className: 'plain' }, ...data.entries.map((entry) => h('li', {}, `${MEAL_LABELS[entry.meal]}: ${entry.name}, ${formatAmount(entry.amount, entry.unit)}${entry.estimated ? ', geschätzt' : ''}`)))),
       facts.some(([, value]) => value) && h('section', { className: 'card' }, h('dl', {}, ...facts.flatMap(([key, value]) => (value ? [h('dt', {}, key), h('dd', {}, value)] : []))))) }
   }
 
@@ -53,20 +60,21 @@ export async function statsView(): Promise<View> {
   const exact = recorded.filter((point) => !point.partial).map((point) => point.value!)
   const partial = recorded.some((point) => point.partial) ? 'mind. ' : ''
   const goal = goalFor(measure, goals)
-  const picker = h('select', { id: 'measure', onchange: () => { measure = picker.value as Measure; refresh() } },
-    ...Object.entries(MEASURES).map(([key, item]) => h('option', { value: key, selected: key === measure }, item.label)))
+  const picker = choice('Wert', Object.entries(MEASURES).map(([key, item]) => [key as Measure, item.label]), measure, (value) => { chipScroll = picker.scrollLeft; measure = value; refresh() })
+  picker.className = 'scroll-chips'
+  onLayout(picker, () => { picker.scrollLeft = chipScroll })
   const change = measure === 'weight' && values.length > 1 ? values.at(-1)! - values[0]! : null
 
   return { element: h('main', {}, header('Auswertung'), ...controls,
-    h('div', { className: 'text-field' }, h('label', { htmlFor: 'measure' }, 'Wert'), picker),
-    values.length === 0 ? h('p', { className: 'muted' }, `Für diesen Zeitraum ist bei „${label}“ nichts eingetragen.`) : h('section', { className: 'card' },
+    picker,
+    values.length === 0 ? h('p', { className: 'empty-state' }, 'Noch nichts eingetragen') : h('section', { className: 'card' },
       h('div', { className: 'tiles' },
-        h('div', {}, h('span', {}, 'Durchschnitt pro Tag'), h('strong', {}, partial + format(mean(values)!))),
+        h('div', {}, h('span', {}, 'Schnitt pro Tag'), h('strong', {}, partial + format(mean(values)!))),
         change === null
           ? h('div', {}, h('span', {}, 'Spanne'), h('strong', {}, exact.length === 0 ? 'unbekannt' : `${formatNumber(Math.min(...exact), digits)} bis ${format(Math.max(...exact))}`))
           : h('div', {}, h('span', {}, 'Veränderung'), h('strong', {}, `${change > 0 ? '+' : change < 0 ? '−' : ''}${format(Math.abs(change))}`))),
       chart(points, { kind: measure === 'weight' ? 'line' : 'columns', goal, format, name: `${label}, ${periodTitle(period, day)}` }),
-      h('p', { className: 'muted' }, `Aus ${values.length} ${values.length === 1 ? 'Tag' : 'Tagen'} mit Einträgen. Tage ohne Eintrag zählen nicht als 0.${period === 'year' ? ' Gezeigt ist der Schnitt je Monat.' : ''}${partial ? ' Helle Säulen sind Mindestwerte, weil Angaben fehlen.' : ''}`),
+      h('p', { className: 'muted' }, `${values.length} ${values.length === 1 ? 'Tag' : 'Tage'} mit Einträgen${partial ? ', hell: mindestens' : ''}`),
       h('details', {}, h('summary', {}, 'Als Tabelle'), h('table', { className: 'nutrients' }, h('tbody', {}, ...points.filter((point) => point.value !== null).map((point) =>
         h('tr', {}, h('th', { scope: 'row' }, point.title), h('td', {}, (point.partial ? 'mind. ' : '') + format(point.value!)))))),
         goal !== null && h('p', { className: 'muted' }, `Ziel: ${format(goal)}`)))) }

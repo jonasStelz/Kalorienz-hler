@@ -1,7 +1,8 @@
 import { computeGoals, KCAL_PER_KG, MIN_KCAL, PAL_LEVELS, type Goals, type Profile } from '../core/goals'
+import { IN_GOAL } from '../core/status'
 import { getGoals } from '../data/days'
 import { db, getSetting, setSetting } from '../data/db'
-import { button, choice, field, formatNumber, h, numberInput, readNumber, toInput } from './dom'
+import { choice, confirmButton, field, formatNumber, h, numberInput, readNumber, toInput } from './dom'
 import { header } from './labels'
 import { back, type View } from './router'
 
@@ -27,7 +28,7 @@ export async function goalsView(): Promise<View> {
     const next = { addActivity: addActivity.checked } as Goals
     for (const key of ['kcal', 'carbs', 'protein', 'fat', 'water'] as const) {
       const value = readNumber(inputs[key], 1, key === 'water' ? 10_000 : key === 'kcal' ? 10_000 : 1500)
-      if (value === undefined) return void (message.textContent = 'Bitte die markierten Felder prüfen. Leer bedeutet: kein Ziel.')
+      if (value === undefined) return void (message.textContent = 'Bitte die markierten Felder prüfen.')
       next[key] = value
     }
     await setSetting('goals', next)
@@ -60,18 +61,17 @@ export async function goalsView(): Promise<View> {
     outcome.replaceChildren(
       h('p', {}, `Ruheumsatz ${formatNumber(answer.resting, 0)} kcal, Gesamtumsatz ${formatNumber(answer.total, 0)} kcal, Tagesziel ${formatNumber(answer.goals.kcal!, 0)} kcal.`),
       ...answer.notes.map((note) => h('p', { className: 'notice warn' }, note)),
-      h('p', { className: 'muted' }, 'Die Werte stehen jetzt oben. Du kannst sie noch ändern und dann speichern.'))
+      h('p', { className: 'muted' }, 'Oben übernommen. Jetzt speichern.'))
     message.textContent = ''
   }
 
   return {
     element: h('main', {}, header('Ziele', back),
       h('form', { noValidate: true, onsubmit: (event: Event) => void save(event) },
-        field('Energie', inputs.kcal, 'kcal'), field('Kohlenhydrate', inputs.carbs, 'g'), field('Eiweiß', inputs.protein, 'g'), field('Fett', inputs.fat, 'g'), energyHint,
-        field('Wasser', inputs.water, 'ml'),
-        h('label', { className: 'check-row' }, addActivity, h('span', {}, 'Verbrauch aus eingetragenen Aktivitäten zum Tagesziel dazurechnen')),
+        h('section', { className: 'card fields' }, field('Energie', inputs.kcal, 'kcal'), field('Kohlenhydrate', inputs.carbs, 'g'), field('Eiweiß', inputs.protein, 'g'), field('Fett', inputs.fat, 'g'), field('Wasser', inputs.water, 'ml')), energyHint,
+        h('label', { className: 'check-row' }, addActivity, h('span', {}, 'Aktivität zum Tagesziel dazurechnen')),
         message, h('button', { type: 'submit', className: 'primary' }, 'Ziele speichern')),
-      h('section', { className: 'card' }, h('h2', {}, 'Aus Körperdaten berechnen'),
+      h('h2', { className: 'group' }, 'Aus Körperdaten berechnen'), h('section', { className: 'card' },
         h('form', { noValidate: true, onsubmit: (event: Event) => void compute(event) },
           choice('Geschlecht für die Formel', [['f', 'Frau'], ['m', 'Mann']], sex, (value) => { sex = value }),
           field('Geburtsjahr', birthYear), field('Größe', heightCm, 'cm'), field('Gewicht', weightKg, 'kg'),
@@ -87,8 +87,9 @@ export async function goalsView(): Promise<View> {
           h('p', {}, `Für 1 kg Körpergewicht werden ${formatNumber(KCAL_PER_KG, 0)} kcal angesetzt. 0,5 kg pro Woche sind also 550 kcal am Tag.`),
           h('p', {}, 'Gramm: Kohlenhydrate und Eiweiß 4 kcal/g, Fett 9 kcal/g.'),
           h('p', {}, `Untergrenze für den Vorschlag: ${formatNumber(MIN_KCAL.f, 0)} kcal (Frau), ${formatNumber(MIN_KCAL.m, 0)} kcal (Mann).`),
-          h('p', {}, 'Das ist eine Schätzung, einzelne Menschen weichen deutlich ab. Sie gilt nicht in Schwangerschaft und Stillzeit und ersetzt keinen ärztlichen Rat.')),
-        h('p', { className: 'muted' }, 'Sport ist im Faktor schon enthalten. Rechne eingetragene Aktivitäten nur dazu, wenn du oben deinen Alltag ohne Sport gewählt hast.')),
-      goals.kcal !== null && button('Alle Ziele entfernen', () => void db.settings.delete('goals').then(back), 'quiet')),
+          h('p', {}, 'Sport ist im Faktor schon enthalten. Rechne Aktivitäten nur dazu, wenn du deinen Alltag ohne Sport gewählt hast.'),
+          h('p', {}, `Als „im Ziel“ zählt ein Tag mit ${IN_GOAL.from * 100} bis ${IN_GOAL.to * 100} % des Tagesziels.`),
+          h('p', {}, 'Das ist eine Schätzung, einzelne Menschen weichen deutlich ab. Sie gilt nicht in Schwangerschaft und Stillzeit und ersetzt keinen ärztlichen Rat.'))),
+      goals.kcal !== null && confirmButton('Ziele löschen', 'Wirklich löschen?', () => void db.settings.delete('goals').then(back))),
   }
 }

@@ -24,7 +24,7 @@ In the repository settings, set Pages > Source to "GitHub Actions" once.
 - `src/data`: IndexedDB (Dexie), foods, backup and Open Food Facts client
 - `src/scan`: camera and barcode decoding (zxing-wasm)
 - `src/ocr`: image clean-up, Tesseract, table row reconstruction, label parser
-- `src/ui`: views, no framework
+- `src/ui`: views, no framework; `icons.ts` has all drawings, `motion.ts` the animations, `router.ts` views and bottom sheets
 - `src/theme.css`: all colours
 
 The IndexedDB schema is versioned in `src/data/db.ts`. Published versions are never changed, only followed by an upgrade.
@@ -40,4 +40,4 @@ localStorage. Never put a key into this repository. Google's terms require
 the paid tier when an app is made available to users in the EEA, Switzerland or the UK: read them before offering this to others.
 Basic foods (`public/bls.json`, made by `scripts/build-bls.py`): Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS) 4.0,
 [DOI 10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0), CC BY 4.0, reduced to six values and rounded.
-Bundled: zxing-wasm (MIT), tesseract.js, tesseract.js-core and Dexie (Apache-2.0), German Tesseract data (`@tesseract.js-data/deu`).
+Bundled: zxing-wasm (MIT), tesseract.js, tesseract.js-core and Dexie (Apache-2.0), Figtree (OFL-1.1), German Tesseract data (`@tesseract.js-data/deu`).

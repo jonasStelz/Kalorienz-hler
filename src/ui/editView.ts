@@ -11,7 +11,7 @@ export interface Draft extends Product {
 }
 
 /** Every value is confirmed or corrected here before it is stored. */
-export function editView(draft: Draft, onSaved: () => void, title = 'Werte bestätigen'): View {
+export function editView(draft: Draft, onSaved: () => void, title = 'Werte bestätigen', focus?: string): View {
   const inputs = {} as Record<Nutrient, HTMLInputElement>
   let basis: Basis = draft.basis
   const alcohol = h('input', {
@@ -19,7 +19,7 @@ export function editView(draft: Draft, onSaved: () => void, title = 'Werte best�
     value: draft.alcohol ? toInput(draft.alcohol, 1) : '',
   })
   const alcoholField = h('div', { className: 'field', hidden: basis !== 'ml' },
-    h('label', { htmlFor: 'alcohol' }, 'Alkohol', h('small', {}, 'nur bei Bier, Wein und Ähnlichem')), alcohol, h('span', {}, '% vol'))
+    h('label', { htmlFor: 'alcohol' }, 'Alkohol', h('small', {}, 'z. B. Bier')), alcohol, h('span', {}, '% vol'))
   const problems = h('div')
   const error = h('p', { className: 'error', role: 'alert' })
   const name = h('input', { id: 'name', value: draft.name, autocomplete: 'off', required: true, maxLength: 200 })
@@ -63,7 +63,7 @@ export function editView(draft: Draft, onSaved: () => void, title = 'Werte best�
     if (value === null || Number.isNaN(value)) return
     inputs.kcal.value = String(Math.round(value / 4.184))
     refresh()
-  } }, 'Eingegebener Wert ist kJ: umrechnen')
+  } }, 'kJ in kcal umrechnen')
 
   const basisChoice = h('fieldset', { className: 'choice' }, h('legend', {}, 'Werte gelten für'),
     ...(['g', 'ml'] as const).map((unit) => h('label', {},
@@ -72,7 +72,7 @@ export function editView(draft: Draft, onSaved: () => void, title = 'Werte best�
   const save = async (event: Event) => {
     event.preventDefault()
     const nutrients = readForm()
-    if (!nutrients) return void (error.textContent = 'Bitte die markierten Felder prüfen. Erlaubt sind Zahlen wie 12,5. Leer bedeutet unbekannt.')
+    if (!nutrients) return void (error.textContent = 'Bitte die markierten Felder prüfen.')
     if (!name.value.trim()) { error.textContent = 'Bitte einen Namen eingeben.'; return name.focus() }
     const { check: _check, hint: _hint, ...product } = draft
     try {
@@ -84,14 +84,14 @@ export function editView(draft: Draft, onSaved: () => void, title = 'Werte best�
   }
 
   refresh()
+  if (focus) setTimeout(() => { const input = document.getElementById(focus); input?.scrollIntoView({ block: 'center' }); input?.focus() }, 50)
   return {
     element: h('main', {}, header(title, back),
       draft.hint && h('p', { className: 'notice' }, draft.hint),
       h('form', { onsubmit: (event: Event) => void save(event), noValidate: true },
         h('div', { className: 'text-field' }, h('label', { htmlFor: 'name' }, 'Name'), name),
         h('div', { className: 'text-field' }, h('label', { htmlFor: 'brand' }, 'Marke (freiwillig)'), brand),
-        basisChoice, ...fields, alcoholField, kj, problems,
-        h('p', { className: 'muted' }, 'Leere Felder werden als „unbekannt“ gespeichert, nicht als 0.'),
-        error, h('button', { className: 'primary', type: 'submit' }, 'Bestätigen und speichern'))),
+        basisChoice, h('section', { className: 'card fields' }, ...fields, alcoholField), kj, problems,
+        error, h('button', { className: 'primary', type: 'submit' }, 'Speichern'))),
   }
 }

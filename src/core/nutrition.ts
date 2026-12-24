@@ -49,10 +49,10 @@ export function findIssues(n: Nutrients, basis: Basis, extras: Extras = {}): Iss
   const expected = kcalFromMacros(n, extras)
   if (n.kcal !== null) {
     // Beer without its alcohol content looks just like a kJ value: 42 kcal, but 10 kcal from macros.
-    const drinkHint = basis === 'ml' && extras.alcohol == null ? ' Enthält das Getränk Alkohol, kann der Wert stimmen. Trage dann den Alkoholgehalt ein.' : ''
+    const drinkHint = basis === 'ml' && extras.alcohol == null ? ' Oder fehlt der Alkohol?' : ''
     const swapped = expected !== null && expected > 5 && Math.abs(n.kcal / expected / KJ_PER_KCAL - 1) < 0.12
     if (swapped) {
-      issues.push({ fields: ['kcal'], text: `Energie sieht nach kJ statt kcal aus. Aus den Makros ergeben sich etwa ${fmt(expected)} kcal.${drinkHint}` })
+      issues.push({ fields: ['kcal'], text: `Vermutlich kJ statt kcal: berechnet etwa ${fmt(expected)} kcal.${drinkHint}` })
     } else if (n.kcal > 905) {
       issues.push({ fields: ['kcal'], text: 'Energie: mehr als 900 kcal je 100 g ist nicht möglich. Vielleicht ist es der kJ-Wert.' })
     } else if (expected !== null) {
@@ -60,10 +60,10 @@ export function findIssues(n: Nutrients, basis: Basis, extras: Extras = {}): Iss
       if (Math.abs(difference) > Math.max(15, 0.2 * Math.max(n.kcal, expected))) {
         const reason = difference > 0
           ? basis === 'ml'
-            ? 'Enthält das Getränk Alkohol, trage bei den Werten auch den Alkoholgehalt ein.'
-            : 'Bei vielen Ballaststoffen oder Alkohol kann das stimmen.'
-          : 'Bei Süßungsmitteln wie Erythrit kann das stimmen.'
-        issues.push({ fields: ['kcal'], text: `Energie passt nicht zu den Makros: angegeben ${fmt(n.kcal)} kcal, berechnet etwa ${fmt(expected)} kcal. ${reason}` })
+            ? 'Fehlt der Alkohol?'
+            : 'Bei Ballaststoffen oder Alkohol möglich.'
+          : 'Bei Süßungsmitteln möglich.'
+        issues.push({ fields: ['kcal'], text: `${fmt(n.kcal)} kcal angegeben, etwa ${fmt(expected)} kcal berechnet. ${reason}` })
       }
     } else if (n.fat !== null && n.fat * 9 > n.kcal + Math.max(15, 0.1 * n.kcal)) {
       issues.push({ fields: ['kcal', 'fat'], text: 'Allein das Fett hat mehr Energie als angegeben.' })

@@ -1,7 +1,8 @@
 import { log } from '../data/db'
 import { CameraScanner, type CameraError } from '../scan/camera'
 import { decodeFile, type Decoded } from '../scan/decoder'
-import { h, pickImage } from './dom'
+import { h, iconButton, pickImage } from './dom'
+import { icon } from './icons'
 import { back, type View } from './router'
 
 const ERRORS: Record<CameraError, string> = {
@@ -26,7 +27,7 @@ export function scanView(onCode: (hit: Decoded) => void, onType: () => void): Vi
       onCode(hit)
     },
     onReady({ width, height, torch, zoom }) {
-      status.textContent = 'Strichcode in den Rahmen halten, etwa 15 cm Abstand.'
+      status.textContent = 'Strichcode in den Rahmen halten'
       void log(`Kamera ${width}×${height}, Licht ${torch ? 'ja' : 'nein'}, Zoom ${zoom ? `bis ${zoom.max}` : 'nein'}`)
       controls.replaceChildren()
       if (torch) {
@@ -35,7 +36,7 @@ export function scanView(onCode: (hit: Decoded) => void, onType: () => void): Vi
           on = !on
           button.setAttribute('aria-pressed', String(on))
           void scanner.apply({ torch: on })
-        }, 'aria-pressed': 'false' }, 'Licht')
+        }, 'aria-pressed': 'false', className: 'with-icon' }, icon('bulb'), 'Licht')
         controls.append(button)
       }
       if (zoom) {
@@ -47,7 +48,7 @@ export function scanView(onCode: (hit: Decoded) => void, onType: () => void): Vi
       }
     },
     onError(error, detail) {
-      status.textContent = `${ERRORS[error]} Du kannst den Strichcode fotografieren oder die Nummer eintippen.`
+      status.textContent = `${ERRORS[error]}`
       controls.replaceChildren(h('button', { type: 'button', onclick: () => void scanner.start() }, 'Kamera neu starten'))
       void log(`Kamera-Fehler ${detail}`)
     },
@@ -70,9 +71,9 @@ export function scanView(onCode: (hit: Decoded) => void, onType: () => void): Vi
     element: h('main', { className: 'scan' }, video, h('div', { className: 'scan-frame', 'aria-hidden': 'true' }),
       h('div', { className: 'scan-panel' }, status, controls,
         h('div', { className: 'row' },
-          h('button', { type: 'button', onclick: back }, 'Abbrechen'),
-          h('button', { type: 'button', onclick: () => { scanner.stop(); photo.click() } }, 'Fotografieren'),
-          h('button', { type: 'button', onclick: onType }, 'Nummer eintippen')), photo)),
+          iconButton('close', 'Abbrechen', back),
+          iconButton('camera', 'Foto', () => { scanner.stop(); photo.click() }),
+          iconButton('keypad', 'Nummer', onType)), photo)),
     leave() {
       document.removeEventListener('visibilitychange', onVisibility)
       scanner.stop()

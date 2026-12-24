@@ -1,4 +1,5 @@
 import { parseDecimal } from '../core/nutrition'
+import { icon, type IconName } from './icons'
 
 type Child = Node | string | null | false | undefined
 type Props = Record<string, unknown>
@@ -24,15 +25,19 @@ export const toInput = (value: number | null | undefined, digits = 3) =>
 export const button = (label: string, onclick: (event: Event) => void, className = '') =>
   h('button', { type: 'button', className, onclick }, label)
 
+/** A button with a picture before its word. */
+export const iconButton = (name: IconName, label: string, onclick: (event: Event) => void, className = '') =>
+  h('button', { type: 'button', className: `with-icon ${className}`, onclick }, icon(name), h('span', {}, label))
+
 /** Asks once more on the same button before something is lost. */
-export function confirmButton(label: string, question: string, onConfirm: () => void): HTMLButtonElement {
+export function confirmButton(label: string, question: string, onConfirm: () => void, name: IconName = 'trash'): HTMLButtonElement {
   let armed = false
-  const element = button(label, () => {
+  const element = iconButton(name, label, () => {
     if (armed) return onConfirm()
     armed = true
-    element.textContent = question
+    element.lastElementChild!.textContent = question
     element.classList.add('danger')
-    setTimeout(() => { armed = false; element.textContent = label; element.classList.remove('danger') }, 4000)
+    setTimeout(() => { armed = false; element.lastElementChild!.textContent = label; element.classList.remove('danger') }, 4000)
   }, 'quiet')
   return element
 }
@@ -50,6 +55,12 @@ export const numberInput = (id: string, value: number | null | undefined, props:
 
 export const field = (label: string, input: HTMLElement, unit = '', hint = '') =>
   h('div', { className: 'field' }, h('label', { htmlFor: input.id }, label, hint && h('small', {}, hint)), input, h('span', {}, unit))
+
+/** Runs once the element is on the page and has its size. */
+export function onLayout(element: HTMLElement, callback: () => void): void {
+  const observer = new ResizeObserver(() => { if (element.clientWidth > 0) { observer.disconnect(); callback() } })
+  observer.observe(element)
+}
 
 /** A row of buttons of which one is chosen. */
 export function choice<T extends string>(label: string, options: [T, string][], chosen: T, onChoose: (value: T) => void): HTMLElement {

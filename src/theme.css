@@ -1,17 +1,23 @@
-/* All colours of the app. Also used in: index.html and vite.config.ts (theme colour), scripts/make-icons.py. */
+/* All colours of the app. The ground is also used in index.html and vite.config.ts, the icon has its own in scripts/make-icons.py. */
 :root {
   /* "only" keeps browsers from darkening the page on their own. */
   color-scheme: only light;
-  --ground: #f1f6f1; --surface: #ffffff; --ink: #14251a; --muted: #52665a; --line: #cfdcd2;
-  --accent: #1f7a45; --on-accent: #ffffff; --soft: #dcefe1; --chart: #1f7a45;
-  --warn-bg: #fff0c9; --warn-ink: #5c3d00; --error: #a8201a;
+  --ground: #f3f7f1; --surface: #ffffff; --ink: #12231a; --muted: #586b5f; --line: #e3ebe2;
+  --accent: #14804a; --on-accent: #ffffff; --soft: #e2f2e4; --chart: #1f9d5c;
+  --warn-bg: #fff1cf; --warn-ink: #5c3d00; --error: #b3261e;
+  --hero-from: #0f6b41; --hero-to: #0a4a31; --on-hero: #ffffff; --on-hero-soft: #c4e6cf; --hero-track: rgb(255 255 255 / .16); --lime: #b9f06a; --hero-over: #ffb59e;
+  --carbs: #e5a100; --protein: #e0563f; --fat: #4a7de0; --water: #2f8fd8; --water-soft: #e2f0fb;
+  --shadow: 0 1px 2px rgb(18 50 32 / .05), 0 8px 24px rgb(18 50 32 / .06);
   /* On camera and photos, the same in both modes. */
-  --signal: #8be28f; --on-signal: #0c2415; --night: #0f2417; --night-soft: #23412d;
+  --signal: #b9f06a; --on-signal: #0c2415; --night: #0f2417; --night-soft: #23412d;
 }
 /* Set by src/ui/theme.ts. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --ground: #0e1611; --surface: #18231c; --ink: #e8f1ea; --muted: #a1b5a7; --line: #324438;
-  --accent: #7fd694; --on-accent: #0a2413; --soft: #234030; --chart: #3f9d60;
+  --ground: #0c120e; --surface: #17211b; --ink: #ebf3ec; --muted: #a0b3a5; --line: #28362d;
+  --accent: #74d99a; --on-accent: #08210f; --soft: #1f3a2a; --chart: #43b173;
   --warn-bg: #46350d; --warn-ink: #ffe3a1; --error: #ff9d94;
+  --hero-from: #12593a; --hero-to: #0b3525;
+  --carbs: #b98a10; --protein: #e0557f; --fat: #4f86ee; --water: #58aef0; --water-soft: #17303f;
+  --shadow: none;
 }

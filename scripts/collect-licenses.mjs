@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 // The last ones are bundled inside the Tesseract worker.
 const PACKAGES = ['dexie', 'zxing-wasm', 'tesseract.js', 'tesseract.js-core', 'workbox-window', 'vite-plugin-pwa',
-  'wasm-feature-detect', 'regenerator-runtime', 'zlibjs', 'bmp-js', 'is-url', 'idb-keyval']
+  'wasm-feature-detect', 'regenerator-runtime', 'zlibjs', 'bmp-js', 'is-url', 'idb-keyval', '@fontsource-variable/figtree']
 
 const MIT = readFileSync('node_modules/zxing-wasm/LICENSE', 'utf8').replace(/^[\s\S]*?(?=Permission is hereby)/, '')
 const BSD3 = `Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:

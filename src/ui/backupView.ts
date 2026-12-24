@@ -1,6 +1,6 @@
 import { backupFileName, BackupError, createBackup, markBackup, parseBackup, restoreBackup, type Backup } from '../data/backup'
 import { getSetting } from '../data/db'
-import { button, confirmButton, h } from './dom'
+import { button, confirmButton, h, iconButton } from './dom'
 import { header } from './labels'
 import { back, refresh, type View } from './router'
 
@@ -58,9 +58,9 @@ export async function backupView(): Promise<View> {
         h('strong', {}, Number.isNaN(date.getTime()) ? 'Sicherung' : `Sicherung vom ${date.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}`),
         h('p', {}, count(loaded)),
         h('div', { className: 'stack' },
-          button('Zu den vorhandenen Daten hinzufügen', () => void restore(loaded, 'merge'), 'primary'),
-          confirmButton('Alles durch die Sicherung ersetzen', 'Alles am Gerät löschen und ersetzen?', () => void restore(loaded, 'replace'))),
-        h('p', { className: 'muted' }, 'Beim Hinzufügen gilt für gleiche Einträge der Stand aus der Datei.')))
+          button('Hinzufügen', () => void restore(loaded, 'merge'), 'primary'),
+          confirmButton('Alles ersetzen', 'Alles am Gerät löschen und ersetzen?', () => void restore(loaded, 'replace'))),
+        h('p', { className: 'muted' }, 'Gleiche Einträge werden überschrieben.')))
     } catch (error) {
       preview.replaceChildren(h('p', { className: 'error' }, error instanceof BackupError ? error.message : 'Die Datei ließ sich nicht lesen.'))
     }
@@ -73,11 +73,11 @@ export async function backupView(): Promise<View> {
 
   return {
     element: h('main', {}, header('Sicherung', back),
-      h('p', {}, 'Alle Daten liegen nur auf diesem Gerät. Wenn du die App entfernst oder das Handy verlierst, sind sie ohne Sicherung weg.'),
-      h('p', { className: 'muted' }, last ? `Letzte Sicherung: ${new Date(last).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Noch keine Sicherung angelegt.'),
-      h('section', { className: 'card' }, h('h2', {}, 'Export'), h('p', {}, count(backup)),
-        h('div', { className: 'stack' }, canShare && button('Teilen oder in Dateien sichern', () => void share(), 'primary'), button('Als Datei speichern', download, canShare ? '' : 'primary')), status,
-        h('p', { className: 'muted' }, 'Die Datei ist nicht verschlüsselt und enthält auch Gewicht und Körperdaten.')),
-      h('section', { className: 'card' }, h('h2', {}, 'Import'), h('div', { className: 'stack' }, button('Sicherungsdatei wählen', () => picker.click())), picker, preview)),
+      h('p', {}, 'Deine Daten liegen nur auf diesem Handy.'),
+      h('p', { className: 'muted' }, last ? `Letzte Sicherung: ${new Date(last).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Noch keine Sicherung'),
+      h('section', { className: 'card' }, h('h2', {}, 'Sichern'), h('p', {}, count(backup)),
+        h('div', { className: 'stack' }, canShare && iconButton('save', 'Sichern', () => void share(), 'primary'), iconButton('save', 'Als Datei speichern', download, canShare ? '' : 'primary')), status,
+        h('p', { className: 'muted' }, 'Nicht verschlüsselt, enthält auch Körperdaten.')),
+      h('section', { className: 'card' }, h('h2', {}, 'Wiederherstellen'), h('div', { className: 'stack' }, iconButton('reload', 'Datei wählen', () => picker.click())), picker, preview)),
   }
 }

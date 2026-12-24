@@ -39,7 +39,7 @@ async function showCode(code: string, target: Target): Promise<View> {
   const saved = await db.products.get(code)
   if (!saved) return onlineView(code, target)
   return foodView(fromProduct(saved), target, saved, {
-    edit: () => open(() => editView(saved, back)),
+    edit: (focus) => open(() => editView(saved, back, 'Werte ändern', focus)),
     photo: () => openLabel(saved, back),
     reload: () => replace(() => onlineView(code, target)),
   })
