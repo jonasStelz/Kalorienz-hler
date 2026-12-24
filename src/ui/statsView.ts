@@ -39,7 +39,7 @@ export async function statsView(): Promise<View> {
       ['Wasser', data.waterMl > 0 ? `${formatNumber(data.waterMl, 0)} ml` : ''],
       ['Gewicht', data.weight ? `${formatNumber(data.weight.kg, 1)} kg` : ''],
       ['Schritte', data.steps ? formatNumber(data.steps.count, 0) : ''],
-      ['Aktivität', data.activities.map((item) => `${item.name}${item.kcal === null ? '' : ` ${formatNumber(item.kcal, 0)} kcal`}`).join(', ')],
+      ['Sport', data.activities.map((item) => `${item.name}${item.kcal === null ? '' : ` ${formatNumber(item.kcal, 0)} kcal`}`).join(', ')],
     ]
     const { carbs, protein, fat } = data.totals
     const energy = carbs.value * 4 + protein.value * 4 + fat.value * 9

@@ -7,7 +7,7 @@ import { NUTRIENT_LABELS } from '../core/nutrition'
 import { addUp } from '../core/totals'
 import { db, MEALS, newId } from '../data/db'
 import { emptyDay, entryNutrients, getGoals, loadDays, type DayData } from '../data/days'
-import { activityView } from './activityView'
+import { activityDetails, activityView } from './activityView'
 import { openStepsSheet, openWaterSheet, openWeightSheet } from './addSheet'
 import { addView } from './addView'
 import { dishView } from './dishView'
@@ -174,10 +174,10 @@ export async function diaryView(): Promise<View> {
       h('strong', { className: data.steps ? '' : 'empty' }, data.steps ? formatNumber(data.steps.count, 0) : 'Eintragen'), h('small', {}, dayTitle(day))))
   const activities = h('section', { className: 'card meal' },
     h('div', { className: 'meal-head' }, h('span', { className: 'meal-badge activity' }, icon('flame')),
-      h('div', {}, h('h2', {}, 'Aktivität'), data.activities.length > 0 && h('p', { className: 'muted' }, `${burned(data)}${burned(data) === 'unbekannt' ? '' : ' kcal'}`)),
-      h('button', { type: 'button', className: 'round add', 'aria-label': 'Aktivität eintragen', onclick: () => open(() => activityView(day)) }, icon('plus'))),
+      h('div', {}, h('h2', {}, 'Sport'), data.activities.length > 0 && h('p', { className: 'muted' }, `${burned(data)}${burned(data) === 'unbekannt' ? '' : ' kcal'}`)),
+      h('button', { type: 'button', className: 'round add', 'aria-label': 'Sport eintragen', onclick: () => open(() => activityView(day)) }, icon('plus'))),
     data.activities.length > 0 && h('ul', { className: 'products' }, ...data.activities.map((activity) => h('li', {}, h('button', { type: 'button', onclick: () => open(() => activityView(day, activity)) },
-      h('span', {}, activity.name, activity.minutes !== null && h('small', {}, `${formatNumber(activity.minutes, 0)} min`)), h('span', { className: 'kcal' }, formatNutrient('kcal', activity.kcal)))))))
+      h('span', {}, activity.name, activityDetails(activity) && h('small', {}, activityDetails(activity))), h('span', { className: 'kcal' }, formatNutrient('kcal', activity.kcal)))))))
 
   // A new day starts with today, whatever was chosen before.
   const stopDayCheck = onNewDay(() => { chosen = null; refresh() })

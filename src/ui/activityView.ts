@@ -1,29 +1,131 @@
 import { dayTitle, type Day } from '../core/dates'
+import { findSport, isMoving, LEVEL_NAMES, sportEnergy, SPORTS, usualLevel, type Sport } from '../core/sports'
+import { ownRate, recentSports, weightOn } from '../data/activities'
 import { db, newId, type Activity } from '../data/db'
-import { button, field, h, iconButton, numberInput, readNumber } from './dom'
+import { button, choice, field, formatNumber, h, iconButton, numberInput, readNumber, toInput } from './dom'
+import { icon, sportIcon } from './icons'
 import { header } from './labels'
-import { back, type View } from './router'
+import { back, backTo, depth, open, type View } from './router'
 
+const isSwim = (sport?: Sport) => sport !== undefined && isMoving(sport.energy) && sport.energy.distance === 'm'
+
+/** Distance and duration in one line. */
+export function activityDetails(activity: Activity): string {
+  const { km, minutes } = activity
+  return [km && (isSwim(findSport(activity)) ? `${formatNumber(km * 1000, 0)} m` : `${formatNumber(km, 2)} km`), minutes !== null && `${formatNumber(minutes, 0)} min`].filter(Boolean).join(', ')
+}
+
+/** Without an activity: choose a sport first. */
 export async function activityView(day: Day, activity?: Activity): Promise<View> {
-  const known = [...new Set((await db.activities.orderBy('date').reverse().limit(100).toArray()).map((item) => item.name))].slice(0, 8)
-  const name = h('input', { id: 'name', value: activity?.name ?? '', autocomplete: 'off', placeholder: 'z. B. Laufen', maxLength: 80 })
-  const minutes = numberInput('minutes', activity?.minutes)
-  const kcal = numberInput('kcal', activity?.kcal, { placeholder: 'unbekannt' })
-  const save = async (event: Event) => {
-    event.preventDefault()
-    const values = [readNumber(minutes, 0, 1440), readNumber(kcal, 0, 10_000)] as const
-    if (!name.value.trim()) return name.focus()
-    if (values[0] === undefined || values[1] === undefined) return
-    await db.activities.put({ id: activity?.id ?? newId(), date: day, name: name.value.trim(), minutes: values[0], kcal: values[1] })
-    back()
-  }
+  if (activity) return sportView(day, findSport(activity), activity.name, depth() - 1, activity)
+  const target = depth() - 1
+  const recent = await recentSports(7)
+  const tile = (picture: Node, label: string, sport: Sport | undefined, name = '') =>
+    h('button', { type: 'button', className: 'tile', onclick: () => open(() => sportView(day, sport, name, target)) }, h('span', {}, picture), h('span', { className: 'tile-text' }, label))
   return {
-    element: h('main', {}, header('Aktivität', back), h('p', { className: 'muted' }, dayTitle(day)),
-      h('form', { noValidate: true, onsubmit: (event: Event) => void save(event) },
-        h('div', { className: 'text-field' }, h('label', { htmlFor: 'name' }, 'Was hast du gemacht?'), name),
-        h('div', { className: 'chips' }, ...known.map((text) => button(text, () => { name.value = text }))),
-        h('section', { className: 'card fields' }, field('Dauer', minutes, 'min'), field('Verbrauch', kcal, 'kcal')),
-        h('button', { type: 'submit', className: 'primary' }, 'Speichern')),
-      activity && h('div', { className: 'stack' }, iconButton('trash', 'Löschen', () => void db.activities.delete(activity.id).then(back)))),
+    element: h('main', {}, header('Sport', back), h('p', { className: 'muted' }, dayTitle(day)),
+      h('div', { className: 'sports' },
+        ...recent.map((item) => { const sport = findSport(item); return tile(sportIcon(sport?.id), sport?.name ?? item.name, sport, item.name) }),
+        tile(icon('plus'), 'Eigener', undefined)),
+      h('h2', { className: 'group' }, 'Alle Sportarten'),
+      h('div', { className: 'sports' }, ...SPORTS.map((sport) => tile(sportIcon(sport.id), sport.name, sport, sport.name)))),
   }
+}
+
+async function sportView(day: Day, sport: Sport | undefined, startName: string, target: number, activity?: Activity): Promise<View> {
+  const energy = sport?.energy
+  const moving = energy && isMoving(energy) ? energy : null
+  const levels = energy && !isMoving(energy) ? energy.levels : []
+  const knownKg = activity?.kg ?? (await weightOn(day))
+  const perKm = moving?.distance === 'm' ? 1000 : 1
+
+  // Typed energy wins over the calculated one until the person asks for the calculation again.
+  let manual = activity !== undefined && activity.kcal !== null && activity.manual !== false
+  let level = activity?.level ?? (energy && !isMoving(energy) ? usualLevel(energy) : 0)
+  let rate = sport ? null : await ownRate(startName)
+
+  const name = h('input', { id: 'name', value: startName, autocomplete: 'off', placeholder: 'z. B. Skateboarden', maxLength: 80 })
+  const distance = numberInput('distance', activity?.km ? activity.km * perKm : null, { enterKeyHint: 'next' })
+  const minutes = numberInput('minutes', activity?.minutes, { enterKeyHint: 'next' })
+  const climb = numberInput('climb', activity?.climb, { inputMode: 'numeric' })
+  const weight = numberInput('kg', null)
+  const kcal = numberInput('kcal', activity?.kcal === null || activity === undefined ? null : Math.round(activity.kcal), { 'aria-label': 'Verbrauch in kcal', placeholder: '–', inputMode: 'numeric' })
+  const note = h('p', { className: 'muted sport-note', 'aria-live': 'polite' })
+  const reset = iconButton('undo', 'Automatisch berechnen', () => { manual = false; update() }, 'quiet')
+
+  const read = () => ({
+    minutes: readNumber(minutes, 0, 1440), distance: readNumber(distance, 0, 1000 * perKm), climb: readNumber(climb, 0, 10_000),
+    kg: knownKg ?? readNumber(weight, 20, 400), kcal: readNumber(kcal, 0, 20_000),
+  })
+  /** null: something is missing. */
+  function calculate(): { kcal: number | null; note: string; wrong?: boolean } {
+    const input = read()
+    if (input.minutes === undefined || input.distance === undefined || input.climb === undefined || input.kg === undefined) return { kcal: null, note: '' }
+    if (!sport) return rate && input.minutes ? { kcal: rate * input.minutes, note: 'Wie beim letzten Mal' } : { kcal: null, note: '' }
+    const result = sportEnergy(sport, { kg: input.kg, minutes: input.minutes, km: input.distance && input.distance / perKm, climb: input.climb, level })
+    if (result.tooFast) return { kcal: null, note: `${formatNumber(result.kmh!, 0)} km/h? Bitte prüfen.`, wrong: true }
+    const pace = result.kmh === null ? '' : sport.id === 'run' ? `${paceText(result.kmh)} min/km` : `${formatNumber(result.kmh, 1)} km/h`
+    return { kcal: result.kcal, note: result.kcal === null ? pace : ['Geschätzt', pace && (result.assumed ? `übliches Tempo ${pace}` : pace), `${formatNumber(input.kg!, 1)} kg`].filter(Boolean).join(' · ') }
+  }
+  function update(): void {
+    const result = calculate()
+    if (!manual) { kcal.value = result.kcal === null ? '' : toInput(result.kcal, 0); kcal.setAttribute('aria-invalid', 'false') }
+    note.textContent = manual ? 'Eigener Wert' : result.note
+    reset.hidden = !manual || result.kcal === null
+    const input = read()
+    save.disabled = (!manual && result.wrong === true) || Object.values(input).includes(undefined) || !(input.minutes || input.distance || input.kcal)
+  }
+  const step = (by: number) => {
+    kcal.value = toInput(Math.min(20_000, Math.max(0, (readNumber(kcal, 0, 20_000) ?? 0) + by)), 0)
+    manual = true
+    update()
+  }
+  const save = button('Speichern', async () => {
+    const title = sport?.name ?? name.value.trim()
+    if (!title) return name.focus()
+    const input = read()
+    if (input.minutes === undefined || input.distance === undefined || input.climb === undefined || input.kg === undefined || input.kcal === undefined) return
+    await db.transaction('rw', db.activities, db.weights, async () => {
+      if (knownKg === null && input.kg) await db.weights.put({ date: day, kg: input.kg })
+      await db.activities.put({
+        id: activity?.id ?? newId(), date: day, name: title, minutes: input.minutes!, kcal: input.kcal!,
+        ...(sport && { sport: sport.id, kg: input.kg! }), ...(moving && { km: input.distance && input.distance / perKm }),
+        ...(moving?.climb && { climb: input.climb! }), ...(levels.length > 0 && { level }), manual,
+      })
+    })
+    backTo(target)
+  }, 'primary')
+
+  for (const input of [distance, minutes, climb, weight]) input.addEventListener('input', update)
+  kcal.addEventListener('input', () => { manual = kcal.value.trim() !== ''; update() })
+  name.addEventListener('input', async () => {
+    const text = name.value
+    const found = await ownRate(text)
+    if (text === name.value) { rate = found; update() }
+  })
+  update()
+
+  return {
+    element: h('main', {}, header(sport?.name ?? 'Eigener Sport', back), h('p', { className: 'muted sport-day' }, sportIcon(sport?.id), dayTitle(day)),
+      !sport && h('div', { className: 'text-field' }, h('label', { htmlFor: 'name' }, 'Name'), name),
+      h('section', { className: 'card fields' },
+        moving && field('Strecke', distance, moving.distance), field('Dauer', minutes, 'min'),
+        moving?.climb !== undefined && field('Bergauf', climb, 'm'),
+        sport && knownKg === null && field('Dein Gewicht', weight, 'kg')),
+      levels.length > 1 && choice('Anstrengung', LEVEL_NAMES[levels.length]!.map((text, index) => [String(index), text]), String(level), (value) => { level = Number(value); update() }),
+      h('section', { className: 'amount burned' },
+        h('div', { className: 'stepper' },
+          h('button', { type: 'button', className: 'round', 'aria-label': '10 kcal weniger', onclick: () => step(-10) }, icon('minus')),
+          h('label', {}, kcal, h('span', {}, 'kcal')),
+          h('button', { type: 'button', className: 'round', 'aria-label': '10 kcal mehr', onclick: () => step(10) }, icon('plus'))),
+        note, reset),
+      h('div', { className: 'dock' }, save),
+      activity && h('div', { className: 'stack' }, iconButton('trash', 'Löschen', () => void db.activities.delete(activity.id).then(() => backTo(target))))),
+  }
+}
+
+/** Minutes and seconds for one kilometre. */
+export function paceText(kmh: number): string {
+  const seconds = Math.round(3600 / kmh)
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }

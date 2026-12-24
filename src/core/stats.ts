@@ -16,7 +16,7 @@ export const MEASURES: Record<Measure, { label: string; unit: string; digits: nu
   water: { label: 'Wasser', unit: 'ml', digits: 0 },
   weight: { label: 'Gewicht', unit: 'kg', digits: 1 },
   steps: { label: 'Schritte', unit: '', digits: 0 },
-  activity: { label: 'Aktivität', unit: 'kcal', digits: 0 },
+  activity: { label: 'Sport', unit: 'kcal', digits: 0 },
   fasting: { label: 'Fasten', unit: 'Std.', digits: 1 },
 }
 
