@@ -4,7 +4,8 @@ import { startWorkout, trainingState, type TrainingState } from '../data/trainin
 import { planSportView } from './activityView'
 import { h } from './dom'
 import { icon, ring, sportIcon } from './icons'
-import { open } from './router'
+import { open, replace } from './router'
+import { tab } from './tabs'
 import { trainingView } from './trainingView'
 import { workoutView } from './workoutView'
 
@@ -33,7 +34,7 @@ export async function trainingCard(today: Day): Promise<HTMLElement | null> {
   const done = week.filter((session) => session.done).length
   const progress = h('span', { className: 'fast-ring' }, ring(week.length ? done / week.length : 0, 12).element, sportIcon(running ? STRENGTH : next?.key))
   const count = week.length > 0 ? `${done} von ${week.length} diese Woche` : ''
-  const text = (title: string, detail: string) => h('button', { type: 'button', className: 'plain-button', onclick: () => open(trainingView) }, progress, h('span', {}, h('strong', {}, title), h('small', {}, detail)))
+  const text = (title: string, detail: string) => h('button', { type: 'button', className: 'plain-button', onclick: () => replace(tab(1)) }, progress, h('span', {}, h('strong', {}, title), h('small', {}, detail)))
   const go = (label: string, action: () => void) => h('button', { type: 'button', className: 'primary small with-icon', onclick: action }, icon('play'), label)
   if (running) return h('section', { className: 'card training-row' }, text(running.name, 'Training läuft'), go('Weiter', () => open(() => workoutView(running.id))))
   if (!next) return null

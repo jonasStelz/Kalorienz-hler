@@ -20,10 +20,14 @@ const nameOf = (plan: Plan, key: string) => plan.sports.find((sport) => sport.ke
 const start = async (routine: Routine) => { const { id } = await startWorkout(routine); open(() => workoutView(id)) }
 
 /** The plan with its week, or the questions for a new one. */
-export async function trainingView(): Promise<View> {
+export const trainingView = (): Promise<View> => planView(false)
+/** The same as a main view, without a back button. */
+export const trainingTab = (): Promise<View> => planView(true)
+
+async function planView(main: boolean): Promise<View> {
   const today = toDay()
   const state = await trainingState(today)
-  if (!state) return setupView()
+  if (!state) return setupView(main)
   const { plan, week, next, running } = state
   const done = week.filter((session) => session.done).length
 
@@ -42,15 +46,15 @@ export async function trainingView(): Promise<View> {
     })))))
 
   const strength = plan.sports.some((sport) => sport.key === STRENGTH)
-  return { element: h('main', {}, header('Fitnessplan', back), hero,
+  return { element: h('main', {}, header(main ? 'Training' : 'Fitnessplan', main ? undefined : back), hero,
     h('h2', { className: 'group' }, 'Woche'), days,
     strength && h('h2', { className: 'group' }, 'Krafttraining'),
     strength && h('ul', { className: 'products card' }, ...plan.routines.map((routine) => h('li', {},
       h('button', { type: 'button', onclick: () => open(() => routineView(routine.id)) }, h('span', {}, routine.name, h('small', {}, `${routine.items.length} Übungen`)), icon('next'))))),
     h('div', { className: 'stack' },
-      iconButton('pencil', 'Sportarten, Geräte und Tage', () => open(setupView)),
+      iconButton('pencil', 'Sportarten, Geräte und Tage', () => open(() => setupView())),
       iconButton('chart', 'Fortschritt', () => open(progressView)),
-      confirmButton('Plan löschen', 'Wirklich löschen?', () => void db.plans.delete('current').then(back)))) }
+      confirmButton('Plan löschen', 'Wirklich löschen?', () => void db.plans.delete('current').then(main ? refresh : back)))) }
 }
 
 function openMoveSheet(plan: Plan, slot: Slot): void {
@@ -65,7 +69,7 @@ function openMoveSheet(plan: Plan, slot: Slot): void {
 let draft: { input: PlanInput; known: Map<string, string> } | null = null
 
 /** Sports, equipment, goal and days. With a plan it changes that one. */
-async function setupView(): Promise<View> {
+async function setupView(main = false): Promise<View> {
   const [old, recent] = await Promise.all([getPlan(), recentSports(8)])
   const target = old ? depth() - 1 : depth()
   const today = toDay()
@@ -129,7 +133,7 @@ async function setupView(): Promise<View> {
   }
   draw()
 
-  return { element: h('main', { className: 'setup' }, header(old ? 'Plan ändern' : 'Fitnessplan', back),
+  return { element: h('main', { className: 'setup' }, header(old ? 'Plan ändern' : main ? 'Training' : 'Fitnessplan', main ? undefined : back),
     h('h2', {}, 'Was machst du?'), first, h('details', {}, h('summary', {}, 'Alle Sportarten'), others),
     amounts, strength, h('h2', { className: 'group' }, 'Wann hast du Zeit?'), toggles, hint, h('div', { className: 'dock' }, preview)) }
 }

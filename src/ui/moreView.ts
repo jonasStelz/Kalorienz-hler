@@ -13,7 +13,7 @@ import { icon, type IconName } from './icons'
 import { header, MACROS } from './labels'
 import { keyView } from './keyView'
 import { recipesView } from './recipeView'
-import { trainingView } from './trainingView'
+import { statsView } from './statsView'
 import { back, open, type View, type ViewFactory } from './router'
 import { diaryNow } from './target'
 import { getTheme, setTheme, THEMES, type Theme } from './theme'
@@ -61,11 +61,11 @@ export async function moreView(): Promise<View> {
   return { element: h('main', {}, header('Mehr'),
     h('button', { type: 'button', className: 'card goal-card', onclick: () => open(goalsView) }, h('span', { className: 'grow' }, 'Mein Tagesziel',
       h('strong', {}, goals.kcal === null ? 'Festlegen' : `${formatNumber(goals.kcal, 0)} kcal`), h('small', {}, macros || 'Energie, Makros und Wasser')), icon('next')),
+    h('ul', { className: 'products card menu' }, row('chart', 'Auswertung', statsView)),
     ...group('Essen',
       row('pot', 'Rezepte', recipesView),
       row('apple', 'Meine Lebensmittel', foodsView),
       row('camera', 'Essen per Foto', () => keyView(), getKey() ? '' : 'Noch nicht eingerichtet')),
-    ...group('Sport', row('plan', 'Fitnessplan', trainingView)),
     h('h2', { className: 'group' }, 'Darstellung'),
     choice('Darstellung', Object.entries(THEMES) as [Theme, string][], getTheme(), setTheme),
     ...group('Daten und App',

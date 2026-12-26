@@ -9,7 +9,7 @@ import { choice, formatNumber, h, onLayout } from './dom'
 import { icon } from './icons'
 import { formatAmount, header, MACROS, MEAL_LABELS, totalsTable } from './labels'
 import { NUTRIENT_LABELS } from '../core/nutrition'
-import { refresh, type View } from './router'
+import { back, refresh, type View } from './router'
 
 const PERIODS: [Period, string][] = [['day', 'Tag'], ['week', 'Woche'], ['month', 'Monat'], ['year', 'Jahr']]
 let period: Period = 'week'
@@ -44,7 +44,7 @@ export async function statsView(): Promise<View> {
     const { carbs, protein, fat } = data.totals
     const energy = carbs.value * 4 + protein.value * 4 + fat.value * 9
     const part = (key: (typeof MACROS)[number]) => (data.totals[key].value * (key === 'fat' ? 900 : 400)) / energy
-    return { element: h('main', {}, header('Auswertung'), ...controls,
+    return { element: h('main', {}, header('Auswertung', back), ...controls,
       data.entries.length === 0 ? h('p', { className: 'empty-state' }, 'Noch nichts eingetragen') : h('section', { className: 'card' },
         totalsTable('Gegessen', data.totals)),
       data.entries.length > 0 && h('section', { className: 'card' },
@@ -68,7 +68,7 @@ export async function statsView(): Promise<View> {
   onLayout(picker, () => { picker.scrollLeft = chipScroll })
   const change = measure === 'weight' && values.length > 1 ? values.at(-1)! - values[0]! : null
 
-  return { element: h('main', {}, header('Auswertung'), ...controls,
+  return { element: h('main', {}, header('Auswertung', back), ...controls,
     picker,
     values.length === 0 ? h('p', { className: 'empty-state' }, 'Noch nichts eingetragen') : h('section', { className: 'card' },
       h('div', { className: 'tiles' },

@@ -5,13 +5,13 @@ import { fastingView } from './fastingView'
 import { icon, type IconName } from './icons'
 import { moreView } from './moreView'
 import { replace, type View, type ViewFactory } from './router'
-import { statsView } from './statsView'
+import { trainingTab } from './trainingView'
 import { toDay } from '../core/dates'
 
 const TABS: [label: string, icon: IconName, factory: () => View | Promise<View>][] = [
   ['Tagebuch', 'diary', diaryView],
+  ['Training', 'dumbbell', trainingTab],
   ['Fasten', 'clock', fastingView],
-  ['Auswertung', 'chart', statsView],
   ['Mehr', 'menu', moreView],
 ]
 
