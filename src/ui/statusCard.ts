@@ -3,6 +3,7 @@ import { daysInGoal, runs, smoothPath, streak, type CurvePoint } from '../core/s
 import { choice, formatNumber, h } from './dom'
 import { icon, svg, type IconName } from './icons'
 import { wantsMotion } from './motion'
+import { openStats } from './statsView'
 
 const WIDTH = 340
 const HEIGHT = 132
@@ -14,8 +15,9 @@ const RANGES = { '7': '7 Tage', '30': '30 Tage' }
 type Range = keyof typeof RANGES
 let range: Range = '7'
 let drawn = ''
+const openCurve = () => openStats('kcal', range === '7' ? 'week' : 'month')
 
-/** Calories per day as a curve. Touch or drag to read a day. */
+/** Calories per day as a curve. Drag to read a day, tap to open the evaluation. */
 function curve(points: CurvePoint[], today: Day, readout: HTMLElement): SVGElement {
   const top = Math.max(1, ...points.flatMap((point) => [point.kcal ?? 0, point.goal ?? 0])) * 1.08
   const x = (index: number) => SIDE + (index / (points.length - 1)) * (WIDTH - 2 * SIDE)
@@ -62,8 +64,15 @@ function curve(points: CurvePoint[], today: Day, readout: HTMLElement): SVGEleme
     marker.lastElementChild!.setAttribute('visibility', point.kcal === null ? 'hidden' : 'inherit')
     readout.replaceChildren(`${dayTitle(point.day)}: `, h('strong', {}, point.kcal === null ? 'nichts eingetragen' : `${point.partial ? 'mind. ' : ''}${formatNumber(point.kcal, 0)} kcal`), point.goal !== null && point.kcal !== null ? ` von ${formatNumber(point.goal, 0)}` : '')
   }
-  root.addEventListener('pointerdown', select as EventListener)
-  root.addEventListener('pointermove', select as EventListener)
+  let startX: number | null = null
+  let dragged = false
+  root.addEventListener('pointerdown', (event) => { startX = (event as PointerEvent).clientX; dragged = false })
+  root.addEventListener('pointermove', (event) => {
+    const { clientX, pointerType } = event as PointerEvent
+    if (startX !== null && Math.abs(clientX - startX) > 6) dragged = true
+    if (dragged || pointerType === 'mouse') select(event as PointerEvent)
+  })
+  root.addEventListener('click', () => { if (!dragged) openCurve() })
   return root
 }
 
@@ -84,7 +93,7 @@ export function statusCard({ today, points, recorded, weights }: StatusData): HT
 
   const title = series >= 2 ? `${series} Tage in Folge dabei` : recorded.has(today) ? 'Guter Anfang für heute' : recorded.size === 0 ? 'Bereit für den ersten Tag' : 'Heute wieder einsteigen'
 
-  const readout = h('p', { className: 'readout', 'aria-live': 'polite' })
+  const readout = h('span', { className: 'readout', 'aria-live': 'polite' })
   const stage = h('div', { className: 'curve-stage' })
   const draw = () => {
     const part = points.slice(-Number(range))
@@ -98,15 +107,15 @@ export function statusCard({ today, points, recorded, weights }: StatusData): HT
   }
   draw()
 
-  const fact = (name: IconName, value: string, label: string) => h('div', {}, icon(name), h('strong', {}, value), h('span', {}, label))
+  const fact = (name: IconName, value: string, label: string, onclick: () => void) => h('button', { type: 'button', onclick }, icon(name), h('strong', {}, value), h('span', {}, label))
   return h('section', { className: 'card status' },
     h('div', { className: 'status-head' }, h('h2', {}, title),
       choice('Zeitraum der Kurve', Object.entries(RANGES) as [Range, string][], range, (value) => { range = value; draw() })),
-    readout, stage,
+    h('button', { type: 'button', className: 'link readout-row', onclick: openCurve }, readout, icon('next')), stage,
     h('div', { className: 'facts' },
-      fact('flame', String(series), series === 1 ? 'Tag Serie' : 'Tage Serie'),
-      fact('target', week.of === 0 ? '–' : `${week.met}/${week.of}`, 'Tage im Ziel'),
-      fact('scale', change === null ? '–' : `${change > 0 ? '+' : change < 0 ? '−' : ''}${formatNumber(Math.abs(change), 1)} kg`, 'in 30 Tagen')))
+      fact('flame', String(series), series === 1 ? 'Tag Serie' : 'Tage Serie', () => openStats('kcal', 'month')),
+      fact('target', week.of === 0 ? '–' : `${week.met}/${week.of}`, 'Tage im Ziel', () => openStats('kcal', 'week')),
+      fact('scale', change === null ? '–' : `${change > 0 ? '+' : change < 0 ? '−' : ''}${formatNumber(Math.abs(change), 1)} kg`, 'in 30 Tagen', () => openStats('weight', 'month'))))
 }
 
 export const statusStart = (today: Day): Day => addDays(today, -29)
