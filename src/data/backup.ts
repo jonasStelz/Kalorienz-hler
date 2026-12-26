@@ -1,13 +1,15 @@
 import { isDay, toDay } from '../core/dates'
 import { NUTRIENTS } from '../core/nutrition'
 import { isRecipeImage } from '../core/recipeImport'
+import { ALL_EQUIPMENT, GOALS, GROUPS } from '../core/training'
 import { addDishes, db, MEALS, setSetting } from './db'
 
-export const BACKUP_FORMAT = 1
+/** 2: training plan, own exercises and workouts. Older versions of the app would lose them silently, so they must refuse the file. */
+export const BACKUP_FORMAT = 2
 const APP = 'kalorientracker'
 
 /** Everything the person entered or saved. The technical log stays out. */
-const TABLES = ['products', 'prefs', 'entries', 'recipes', 'water', 'weights', 'activities', 'steps', 'fasts', 'settings'] as const
+const TABLES = ['products', 'prefs', 'entries', 'recipes', 'water', 'weights', 'activities', 'steps', 'fasts', 'settings', 'plans', 'exercises', 'workouts'] as const
 type TableName = (typeof TABLES)[number]
 type Row = Record<string, unknown>
 export type BackupData = Record<TableName, Row[]>
@@ -50,6 +52,12 @@ const profile = shape({
 const hours: Check = (value) => typeof value === 'number' && value > 0 && value <= 1000
 const SETTINGS: Record<string, Check> = { goals, profile, fasting: shape({ fastHours: hours, eatHours: hours }), lastBackup: time, ingredientChoices: (value) => isRow(value) && Object.values(value).every(shape({ key: id, per: orNull(amount) })) }
 
+const weekday: Check = (value) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 7
+const count: Check = (value) => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100_000
+const flag = optional(oneOf(true, false))
+const exercise = { id, name: text, group: oneOf(...Object.keys(GROUPS)), kind: oneOf('weight', 'reps', 'time'), each: flag }
+const routineItem = { ...exercise, slot: id, sets: count, min: count, max: count, step: amount, swapped: flag, edited: flag }
+
 const CHECKS: Record<TableName, Check> = {
   products: shape({
     code: id, name: text, brand: text, basis: oneOf('g', 'ml'), nutrients, source: oneOf('off', 'label', 'manual'), edited: oneOf(true, false),
@@ -64,9 +72,18 @@ const CHECKS: Record<TableName, Check> = {
   }),
   water: shape({ id, date: day, ml: amount, at: time }),
   weights: shape({ date: day, kg: amount }),
-  activities: shape({ id, date: day, name: text, minutes: orNull(amount), kcal: orNull(amount), sport: optional(id), km: optional(amount), climb: optional(amount), level: optional(amount), kg: optional(amount), manual: optional(oneOf(true, false)) }),
+  activities: shape({ id, date: day, name: text, minutes: orNull(amount), kcal: orNull(amount), sport: optional(id), km: optional(amount), climb: optional(amount), level: optional(amount), kg: optional(amount), manual: optional(oneOf(true, false)), workout: optional(id) }),
   steps: shape({ date: day, count: amount }),
   fasts: shape({ id, start: time, end: orNull(time), goalHours: hours }),
+  plans: (value) => shape({
+    id: oneOf('current'), sports: listOf(shape({ key: id, name: text, perWeek: weekday, since: day })), equipment: listOf(oneOf(...ALL_EQUIPMENT)), goal: oneOf(...Object.keys(GOALS)),
+    days: listOf(weekday), slots: listOf(shape({ day: weekday, key: id })), routines: listOf(shape({ id, name: text, items: listOf(shape(routineItem)), removed: listOf(text) })),
+  })(value) && (value as { slots: Row[] }).slots.every((slot) => (value as { sports: Row[] }).sports.some((sport) => sport.key === slot.key)),
+  exercises: shape(exercise),
+  workouts: shape({
+    id, date: day, routine: id, name: text, start: time, end: orNull(time), at: count, active: amount, last: time, restUntil: orNull(time),
+    items: listOf(shape({ ...routineItem, raised: flag, list: listOf(shape({ kg: orNull(amount), count: orNull(amount), done: oneOf(true, false) })) })),
+  }),
   // Unknown settings come from other versions and are dropped, not refused.
   settings: (value) => isRow(value) && typeof value.key === 'string' && (!(value.key in SETTINGS) || SETTINGS[value.key]!(value.value)),
 }
@@ -88,6 +105,7 @@ export function parseBackup(content: string): Backup {
     data[name] = name === 'settings' ? rows.filter((row: Row) => String(row.key) in SETTINGS) : rows
   }
   if (data.fasts.filter((fast) => fast.end === null).length > 1) throw new BackupError('Die Sicherung ist beschädigt (mehrere laufende Fastenzeiten).')
+  if (data.workouts.filter((workout) => workout.end === null).length > 1) throw new BackupError('Die Sicherung ist beschädigt (mehrere laufende Trainings).')
   return { app: APP, format: file.format, exportedAt: text(file.exportedAt) ? String(file.exportedAt) : '', data }
 }
 
@@ -97,12 +115,15 @@ export function parseBackup(content: string): Backup {
  */
 export async function restoreBackup(backup: Backup, mode: 'replace' | 'merge'): Promise<void> {
   await db.transaction('rw', TABLES.map((name) => db.table(name)), async () => {
+    const localWorkouts = mode === 'merge' ? await db.workouts.toArray() : []
     const localFasts = mode === 'merge' ? await db.fasts.toArray() : []
     for (const name of TABLES) {
       if (mode === 'replace') await db.table(name).clear()
       let rows = backup.data[name]
       // A running fast from the file must not reopen or overlap what happened here since.
       if (name === 'fasts') rows = rows.filter((fast) => fast.end !== null || !localFasts.some((local) => local.id === fast.id || local.end === null || local.end > (fast.start as number)))
+      // The same for a running training.
+      if (name === 'workouts') rows = rows.filter((workout) => workout.end !== null || !localWorkouts.some((local) => local.id === workout.id || local.end === null))
       await db.table(name).bulkPut(rows)
     }
     await addDishes(db.entries)

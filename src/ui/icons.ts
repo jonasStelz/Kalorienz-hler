@@ -35,6 +35,12 @@ const LINES = {
   image: 'M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5zM4 17l5-5 4 4 2.5-2.5L20 18M15.5 8.5v.1',
   bulb: 'M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.8c.6.5 1 1.2 1 2V17h5v-.7c0-.8.4-1.5 1-2A6 6 0 0 0 12 3.5z',
   paste: 'M9 5H6.5A1.5 1.5 0 0 0 5 6.5v12A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-12A1.5 1.5 0 0 0 17.5 5H15M9 3.5h6v3H9zM12 10v6M9.5 13.5L12 16l2.5-2.5',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  swap: 'M7 4.5L3.5 8 7 11.5M3.5 8H18M17 12.5l3.5 3.5-3.5 3.5M20.5 16H6',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  trophy: 'M8 4.5h8v5a4 4 0 0 1-8 0zM8 6H4.5v1.5A3 3 0 0 0 8 10.4M16 6h3.5v1.5a3 3 0 0 1-3.5 2.9M12 13.5V17M8.5 19.5h7M10 17h4v2.5h-4z',
+  play: 'M8 5.5v13l10.5-6.5z',
+  plan: 'M5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-12A1.5 1.5 0 0 1 5.5 5zM4 9.5h16M8 3v3.5M16 3v3.5M8.5 14.5l2.5 2.5 4.5-4.5',
   pencil: 'M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM14 7l3 3',
 } as const
 export type IconName = keyof typeof LINES
@@ -50,6 +56,15 @@ export const icon = (name: IconName) => svg('svg', { viewBox: '0 0 24 24', class
 
 /** Picture of a sport. Own sports get a flame. */
 export const sportIcon = (id?: string | null) => svg('svg', { viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true' }, svg('path', { d: SPORT_LINES[id ?? ''] ?? LINES.flame }))
+
+/** A figure with the trained part filled. */
+const BODY = {
+  shoulders: 'M7.4 8.2h9.2v2.2H7.4z', chest: 'M8.8 9h6.4v3.2H8.8z', back: 'M8.8 9h6.4v5.6H8.8z', core: 'M9 12.4h6v3.4H9z',
+  arms: 'M5.4 9.2h2.4v7H5.4zM16.2 9.2h2.4v7h-2.4z', legs: 'M8.9 16h2.8v6.2H8.9zM12.3 16h2.8v6.2h-2.8z',
+} as const
+export const bodyIcon = (group: keyof typeof BODY) => svg('svg', { viewBox: '0 0 24 24', class: 'icon body', 'aria-hidden': 'true' },
+  svg('path', { class: 'figure', d: 'M12 1.8a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM7.5 8h9A2.1 2.1 0 0 1 18.6 10v6.2h-2.4v-5h-1v11h-2.7v-6h-1v6H8.8v-11h-1v5H5.4V10A2.1 2.1 0 0 1 7.5 8z' }),
+  svg('path', { class: 'part', d: BODY[group] }))
 
 /** Small coloured pictures, one per meal. Colours are fixed so they look the same in both themes. */
 const PICTURES = {

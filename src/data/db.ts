@@ -5,6 +5,7 @@ import type { Guess } from '../core/estimate'
 import type { Fast } from '../core/fasting'
 import type { Basis, Extras, Nutrients } from '../core/nutrition'
 import type { Ingredient, Unit } from '../core/totals'
+import type { Exercise, Plan, WorkoutItem } from '../core/training'
 
 export type Source = 'off' | 'label' | 'manual'
 
@@ -57,6 +58,21 @@ export interface Activity {
   kg?: number | null
   /** False: kcal is calculated. Otherwise typed by the person. */
   manual?: boolean
+  /** Workout of the training plan this came from. Same id as the workout. */
+  workout?: string
+}
+/** One strength training. Only one can be running (end is null). */
+export interface Workout {
+  id: string; date: Day; routine: string; name: string; start: number; end: number | null
+  items: WorkoutItem[]
+  /** Position on screen, to go on after the app was closed. */
+  at: number
+  /** Training time so far in ms, without long gaps. */
+  active: number
+  /** Last ticked set, or the start. */
+  last: number
+  /** The pause ends then. */
+  restUntil: number | null
 }
 export interface Steps { date: Day; count: number }
 export interface Setting { key: string; value: unknown }
@@ -75,6 +91,10 @@ export const db = new Dexie('krume') as Dexie & {
   steps: EntityTable<Steps, 'date'>
   fasts: EntityTable<Fast, 'id'>
   settings: EntityTable<Setting, 'key'>
+  plans: EntityTable<Plan, 'id'>
+  /** Own exercises. The built-in ones are in src/core/training.ts. */
+  exercises: EntityTable<Exercise, 'id'>
+  workouts: EntityTable<Workout, 'id'>
   log: EntityTable<LogEntry, 'id'>
 }
 
@@ -97,6 +117,8 @@ db.version(2).stores({
 })
 // Entries of one photo become one dish.
 db.version(3).upgrade((transaction) => addDishes(transaction.table('entries') as unknown as typeof db.entries))
+// Training plan. Nothing that was there before changes.
+db.version(4).stores({ plans: 'id', exercises: 'id', workouts: 'id, date' })
 
 /** Also for backups from before dishes were stored. */
 export async function addDishes(table: EntityTable<Entry, 'id'>): Promise<void> {

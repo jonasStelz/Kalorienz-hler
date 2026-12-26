@@ -19,6 +19,7 @@ import { icon, mealPicture, ring } from './icons'
 import { formatAmount, formatNutrient, formatTotal, MACROS, MEAL_LABELS, totalsTable } from './labels'
 import { glide } from './motion'
 import { depth, onNewDay, open, refresh, replace, type View } from './router'
+import { trainingCard } from './trainingCard'
 import { statusCard, statusStart } from './statusCard'
 import { tab } from './tabs'
 
@@ -73,6 +74,7 @@ export async function diaryView(): Promise<View> {
     if (Math.abs(moved) > 60) go(addDays(day, moved > 0 ? -7 : 7))
   })
 
+  const training = day === today && (await trainingCard(today))
   const { totals } = data
   const goal = energyGoal(goals, data)
   const rest = goal === null ? null : goal - totals.kcal.value
@@ -182,7 +184,7 @@ export async function diaryView(): Promise<View> {
   // A new day starts with today, whatever was chosen before.
   const stopDayCheck = onNewDay(() => { chosen = null; refresh() })
   return {
-    element: h('main', {}, top, strip, summary, status, macros, fasting, h('h2', { className: 'group' }, 'Mahlzeiten'), ...meals, h('h2', { className: 'group' }, 'Wasser und Körper'), water, body, activities),
+    element: h('main', {}, top, strip, summary, training, status, macros, fasting, h('h2', { className: 'group' }, 'Mahlzeiten'), ...meals, h('h2', { className: 'group' }, 'Wasser und Körper'), water, body, activities),
     leave: () => { stopDayCheck(); clearInterval(timer) },
   }
 }

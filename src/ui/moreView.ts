@@ -13,6 +13,7 @@ import { icon, type IconName } from './icons'
 import { header, MACROS } from './labels'
 import { keyView } from './keyView'
 import { recipesView } from './recipeView'
+import { trainingView } from './trainingView'
 import { back, open, type View, type ViewFactory } from './router'
 import { diaryNow } from './target'
 import { getTheme, setTheme, THEMES, type Theme } from './theme'
@@ -43,6 +44,8 @@ const sourcesView = (): View => ({
     h('p', {}, 'Verbrauch geschätzt nach dem ', link('Compendium of Physical Activities 2024', 'https://pacompendium.com'), ', Höhenmeter nach den Formeln des American College of Sports Medicine.'),
     h('p', { className: 'formula' }, '(MET − 1) × Gewicht in kg × Stunden'),
     h('p', { className: 'muted' }, 'Der Ruheumsatz ist abgezogen, er steckt schon im Tagesziel. Uhren zeigen deshalb oft mehr.'),
+    h('h2', {}, 'Fitnessplan'),
+    h('p', {}, 'Grundregel nach dem ', link('American College of Sports Medicine (2026)', 'https://acsm.org/resistance-training-guidelines-update-2026/'), ': jede große Muskelgruppe mindestens zweimal pro Woche. Übungsauswahl, Wiederholungen und Steigerung sind Faustregeln dieser App und ersetzen keine Beratung.'),
     h('h2', {}, 'Software'),
     h('p', {}, 'zxing-cpp, zxing-wasm, Tesseract, tesseract.js, Dexie, Workbox, Tabler Icons und die Schrift Figtree. Danke an alle, die daran arbeiten.'),
     button('Lizenztexte anzeigen', () => open(licensesView))),
@@ -62,6 +65,7 @@ export async function moreView(): Promise<View> {
       row('pot', 'Rezepte', recipesView),
       row('apple', 'Meine Lebensmittel', foodsView),
       row('camera', 'Essen per Foto', () => keyView(), getKey() ? '' : 'Noch nicht eingerichtet')),
+    ...group('Sport', row('plan', 'Fitnessplan', trainingView)),
     h('h2', { className: 'group' }, 'Darstellung'),
     choice('Darstellung', Object.entries(THEMES) as [Theme, string][], getTheme(), setTheme),
     ...group('Daten und App',
