@@ -8,6 +8,7 @@ import { icon, type IconName } from './icons'
 import { MEAL_LABELS } from './labels'
 import { mealPhotoView } from './mealPhotoView'
 import { closeSheet, depth, open, openSheet, refresh } from './router'
+import { openStats } from './statsView'
 import { mealByTime } from './target'
 
 /** Everything that can be recorded, reachable from every main view. */
@@ -42,10 +43,10 @@ export function openWaterSheet(day: Day): void {
     } }, own, h('button', { type: 'submit' }, 'Hinzufügen')))
 }
 
-interface NumberSheet { title: string; unit: string; value: number | null; saved: boolean; min: number; max: number; step: number; digits: number; store(value: number): Promise<unknown>; remove(): Promise<unknown> }
+interface NumberSheet { title: string; unit: string; value: number | null; saved: boolean; min: number; max: number; step: number; digits: number; store(value: number): Promise<unknown>; remove(): Promise<unknown>; /** Opens the values over time. */ history(): void }
 
 /** One large number with plus and minus. */
-function openNumberSheet({ title, unit, value, saved, min, max, step, digits, store, remove }: NumberSheet): void {
+function openNumberSheet({ title, unit, value, saved, min, max, step, digits, store, remove, history }: NumberSheet): void {
   const error = h('p', { className: 'error', role: 'alert' })
   const input = numberInput('number', value, { 'aria-label': title, enterKeyHint: 'done', inputMode: digits === 0 ? 'numeric' : 'decimal' })
   const change = (by: number) => {
@@ -64,17 +65,18 @@ function openNumberSheet({ title, unit, value, saved, min, max, step, digits, st
       h('label', {}, input, h('span', {}, unit)),
       h('button', { type: 'button', className: 'round', 'aria-label': `${formatNumber(step, 1)} mehr`, onclick: () => change(step) }, icon('plus'))),
     error, h('button', { type: 'submit', className: 'primary' }, 'Speichern')),
+  iconButton('chart', 'Verlauf', history, 'quiet'),
   saved && iconButton('trash', 'Löschen', () => void remove().then(() => closeSheet(refresh)), 'quiet'))
 }
 
 export async function openWeightSheet(day: Day): Promise<void> {
   const [own, last] = await Promise.all([db.weights.get(day), db.weights.where('date').below(day).last()])
   openNumberSheet({ title: 'Gewicht', unit: 'kg', value: own?.kg ?? last?.kg ?? null, saved: own !== undefined, min: 20, max: 400, step: 0.1, digits: 1,
-    store: (kg) => db.weights.put({ date: day, kg }), remove: () => db.weights.delete(day) })
+    store: (kg) => db.weights.put({ date: day, kg }), remove: () => db.weights.delete(day), history: () => openStats('weight', 'month', day) })
 }
 
 export async function openStepsSheet(day: Day): Promise<void> {
   const own = await db.steps.get(day)
   openNumberSheet({ title: 'Schritte', unit: '', value: own?.count ?? null, saved: own !== undefined, min: 0, max: 200_000, step: 500, digits: 0,
-    store: (count) => db.steps.put({ date: day, count }), remove: () => db.steps.delete(day) })
+    store: (count) => db.steps.put({ date: day, count }), remove: () => db.steps.delete(day), history: () => openStats('steps', 'week', day) })
 }

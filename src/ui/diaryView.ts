@@ -20,6 +20,7 @@ import { formatAmount, formatNutrient, formatTotal, MACROS, MEAL_LABELS, totalsT
 import { glide } from './motion'
 import { depth, onNewDay, open, refresh, replace, type View } from './router'
 import { trainingCard } from './trainingCard'
+import { openStats } from './statsView'
 import { statusCard, statusStart } from './statusCard'
 import { tab } from './tabs'
 
@@ -102,7 +103,7 @@ export async function diaryView(): Promise<View> {
     return h('div', { className: 'track' }, fill)
   }
   const summary = h('section', { className: `hero${isOver(totals.kcal.value, goal) ? ' over' : ''}` },
-    h('div', { className: 'energy' },
+    h('button', { type: 'button', className: 'link energy', onclick: () => openStats('kcal', 'day', day) },
       h('p', { className: 'side' }, eatenText, 'gegessen'),
       h('div', { className: 'gauge' }, dial.element,
         h('p', {}, restText, rest === null ? 'kcal gegessen' : rest >= 0 ? 'kcal übrig' : 'kcal über Ziel')),
@@ -113,7 +114,7 @@ export async function diaryView(): Promise<View> {
   const macros = h('section', { className: 'card' }, h('div', { className: 'macros' }, ...MACROS.map((key) => {
       const target = goals[key]
       // More protein than planned is nothing to warn about.
-      return h('div', { className: `macro ${key}${key !== 'protein' && isOver(totals[key].value, target) ? ' over' : ''}` }, h('span', {}, NUTRIENT_LABELS[key]),
+      return h('button', { type: 'button', onclick: () => openStats(key, 'week', day), className: `link macro ${key}${key !== 'protein' && isOver(totals[key].value, target) ? ' over' : ''}` }, h('span', {}, NUTRIENT_LABELS[key]),
         bar(key, target ? totals[key].value / target : 0),
         h('p', {}, h('strong', {}, (totals[key].partial ? 'mind. ' : '') + formatNumber(totals[key].value, 0)), target === null ? ' g' : ` / ${formatNumber(target, 0)} g`))
     })),
@@ -159,7 +160,7 @@ export async function diaryView(): Promise<View> {
   const count = Math.min(12, Math.max(1, Math.ceil((goals.water ?? 2000) / GLASS)))
   const full = Math.floor(data.waterMl / GLASS)
   const water = h('section', { className: 'card water' },
-    h('div', { className: 'card-head' }, h('h2', {}, 'Wasser'),
+    h('button', { type: 'button', className: 'link card-head', onclick: () => openStats('water', 'week', day) }, h('h2', {}, 'Wasser', icon('next')),
       h('p', {}, h('strong', {}, `${formatNumber(data.waterMl / 1000, 2)} l`), goals.water === null ? '' : ` / ${formatNumber(goals.water / 1000, 2)} l`)),
     h('div', { className: 'glasses' }, ...Array.from({ length: count }, (_, index) => h('span', { className: index < full ? 'full' : '' }))),
     data.drinksMl > 0 && h('p', { className: 'counts-as-water' }, icon('drop'), `${formatNumber(data.drinksMl, 0)} ml aus Mahlzeiten`),
@@ -176,7 +177,7 @@ export async function diaryView(): Promise<View> {
       h('strong', { className: data.steps ? '' : 'empty' }, data.steps ? formatNumber(data.steps.count, 0) : 'Eintragen'), h('small', {}, dayTitle(day))))
   const activities = h('section', { className: 'card meal' },
     h('div', { className: 'meal-head' }, h('span', { className: 'meal-badge activity' }, icon('flame')),
-      h('div', {}, h('h2', {}, 'Sport'), data.activities.length > 0 && h('p', { className: 'muted' }, `${burned(data)}${burned(data) === 'unbekannt' ? '' : ' kcal'}`)),
+      h('button', { type: 'button', className: 'link', onclick: () => openStats('activity', 'week', day) }, h('h2', {}, 'Sport', icon('next')), data.activities.length > 0 && h('p', { className: 'muted' }, `${burned(data)}${burned(data) === 'unbekannt' ? '' : ' kcal'}`)),
       h('button', { type: 'button', className: 'round add', 'aria-label': 'Sport eintragen', onclick: () => open(() => activityView(day)) }, icon('plus'))),
     data.activities.length > 0 && h('ul', { className: 'products' }, ...data.activities.map((activity) => h('li', {}, h('button', { type: 'button', onclick: () => open(() => activityView(day, activity)) },
       h('span', {}, activity.name, activityDetails(activity) && h('small', {}, activityDetails(activity))), h('span', { className: 'kcal' }, formatNutrient('kcal', activity.kcal)))))))

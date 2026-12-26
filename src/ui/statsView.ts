@@ -9,13 +9,21 @@ import { choice, formatNumber, h, onLayout } from './dom'
 import { icon } from './icons'
 import { formatAmount, header, MACROS, MEAL_LABELS, totalsTable } from './labels'
 import { NUTRIENT_LABELS } from '../core/nutrition'
-import { back, refresh, type View } from './router'
+import { back, open, refresh, type View } from './router'
 
 const PERIODS: [Period, string][] = [['day', 'Tag'], ['week', 'Woche'], ['month', 'Monat'], ['year', 'Jahr']]
 let period: Period = 'week'
 let anchor: Day | null = null
 let measure: Measure = 'kcal'
 let chipScroll = 0
+
+/** Opens the evaluation at one value and period. */
+export function openStats(nextMeasure: Measure, nextPeriod: Period, day: Day = toDay()): void {
+  measure = nextMeasure
+  period = nextPeriod
+  anchor = day === toDay() ? null : day
+  open(statsView)
+}
 
 export async function statsView(): Promise<View> {
   const day = anchor ?? toDay()
@@ -65,7 +73,12 @@ export async function statsView(): Promise<View> {
   const goal = goalFor(measure, goals)
   const picker = choice('Wert', Object.entries(MEASURES).map(([key, item]) => [key as Measure, item.label]), measure, (value) => { chipScroll = picker.scrollLeft; measure = value; refresh() })
   picker.className = 'scroll-chips'
-  onLayout(picker, () => { picker.scrollLeft = chipScroll })
+  onLayout(picker, () => {
+    picker.scrollLeft = chipScroll
+    // Opened from another page, the chosen value may be out of sight.
+    const chosen = picker.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (chosen && (chosen.offsetLeft < picker.scrollLeft || chosen.offsetLeft + chosen.offsetWidth > picker.scrollLeft + picker.clientWidth)) chosen.scrollIntoView({ block: 'nearest', inline: 'center' })
+  })
   const change = measure === 'weight' && values.length > 1 ? values.at(-1)! - values[0]! : null
 
   return { element: h('main', {}, header('Auswertung', back), ...controls,
