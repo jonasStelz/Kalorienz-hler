@@ -1,11 +1,14 @@
 import { dayTitle, type Day } from '../core/dates'
 import { findSport, isMoving, LEVEL_NAMES, sportEnergy, SPORTS, usualLevel, type Sport } from '../core/sports'
 import { ownRate, recentSports, weightOn } from '../data/activities'
-import { db, newId, type Activity } from '../data/db'
+import { db, newId, type Activity, type Workout } from '../data/db'
+import { deleteActivity, finishWorkout } from '../data/training'
 import { button, choice, field, formatNumber, h, iconButton, numberInput, readNumber, toInput } from './dom'
 import { icon, sportIcon } from './icons'
 import { header } from './labels'
 import { back, backTo, depth, open, type View } from './router'
+import { planTile } from './trainingCard'
+import { recordList, setList } from './workoutParts'
 
 const isSwim = (sport?: Sport) => sport !== undefined && isMoving(sport.energy) && sport.energy.distance === 'm'
 
@@ -19,11 +22,11 @@ export function activityDetails(activity: Activity): string {
 export async function activityView(day: Day, activity?: Activity): Promise<View> {
   if (activity) return sportView(day, findSport(activity), activity.name, depth() - 1, activity)
   const target = depth() - 1
-  const recent = await recentSports(7)
+  const [recent, plan] = await Promise.all([recentSports(7), planTile(day)])
   const tile = (picture: Node, label: string, sport: Sport | undefined, name = '') =>
     h('button', { type: 'button', className: 'tile', onclick: () => open(() => sportView(day, sport, name, target)) }, h('span', {}, picture), h('span', { className: 'tile-text' }, label))
   return {
-    element: h('main', {}, header('Sport', back), h('p', { className: 'muted' }, dayTitle(day)),
+    element: h('main', {}, header('Sport', back), h('p', { className: 'muted' }, dayTitle(day)), plan,
       h('div', { className: 'sports' },
         ...recent.map((item) => { const sport = findSport(item); return tile(sportIcon(sport?.id), sport?.name ?? item.name, sport, item.name) }),
         tile(icon('plus'), 'Eigener', undefined)),
@@ -32,7 +35,16 @@ export async function activityView(day: Day, activity?: Activity): Promise<View>
   }
 }
 
-async function sportView(day: Day, sport: Sport | undefined, startName: string, target: number, activity?: Activity): Promise<View> {
+/** The form of one sport right away, for a session of the training plan. */
+export const planSportView = (day: Day, sport: string, name: string): Promise<View> => sportView(day, SPORTS.find((item) => item.id === sport), name, depth() - 1)
+
+/** Last step of a workout: duration and energy, then both are saved together. */
+export const workoutEndView = (workout: Workout, target: number): Promise<View> =>
+  sportView(workout.date, SPORTS.find((item) => item.id === 'strength'), '', target, undefined, workout)
+
+async function sportView(day: Day, sport: Sport | undefined, startName: string, target: number, activity?: Activity, ending?: Workout): Promise<View> {
+  const workout = ending ?? (activity?.workout ? await db.workouts.get(activity.workout) : undefined)
+  const best = ending && (await recordList(ending))
   const energy = sport?.energy
   const moving = energy && isMoving(energy) ? energy : null
   const levels = energy && !isMoving(energy) ? energy.levels : []
@@ -46,7 +58,7 @@ async function sportView(day: Day, sport: Sport | undefined, startName: string, 
 
   const name = h('input', { id: 'name', value: startName, autocomplete: 'off', placeholder: 'z. B. Skateboarden', maxLength: 80 })
   const distance = numberInput('distance', activity?.km ? activity.km * perKm : null, { enterKeyHint: 'next' })
-  const minutes = numberInput('minutes', activity?.minutes, { enterKeyHint: 'next' })
+  const minutes = numberInput('minutes', ending ? Math.max(1, Math.round(ending.active / 60_000)) : activity?.minutes, { enterKeyHint: 'next' })
   const climb = numberInput('climb', activity?.climb, { inputMode: 'numeric' })
   const weight = numberInput('kg', null)
   const kcal = numberInput('kcal', activity?.kcal === null || activity === undefined ? null : Math.round(activity.kcal), { 'aria-label': 'Verbrauch in kcal', placeholder: '–', inputMode: 'numeric' })
@@ -85,13 +97,15 @@ async function sportView(day: Day, sport: Sport | undefined, startName: string, 
     if (!title) return name.focus()
     const input = read()
     if (input.minutes === undefined || input.distance === undefined || input.climb === undefined || input.kg === undefined || input.kcal === undefined) return
-    await db.transaction('rw', db.activities, db.weights, async () => {
+    await db.transaction('rw', db.activities, db.weights, db.workouts, async () => {
       if (knownKg === null && input.kg) await db.weights.put({ date: day, kg: input.kg })
-      await db.activities.put({
+      const next: Activity = {
         id: activity?.id ?? newId(), date: day, name: title, minutes: input.minutes!, kcal: input.kcal!,
         ...(sport && { sport: sport.id, kg: input.kg! }), ...(moving && { km: input.distance && input.distance / perKm }),
-        ...(moving?.climb && { climb: input.climb! }), ...(levels.length > 0 && { level }), manual,
-      })
+        ...(moving?.climb && { climb: input.climb! }), ...(levels.length > 0 && { level }), manual, ...(activity?.workout && { workout: activity.workout }),
+      }
+      if (ending) await finishWorkout(ending, next)
+      else await db.activities.put(next)
     })
     backTo(target)
   }, 'primary')
@@ -106,7 +120,8 @@ async function sportView(day: Day, sport: Sport | undefined, startName: string, 
   update()
 
   return {
-    element: h('main', {}, header(sport?.name ?? 'Eigener Sport', back), h('p', { className: 'muted sport-day' }, sportIcon(sport?.id), dayTitle(day)),
+    element: h('main', {}, header(ending ? 'Geschafft!' : sport?.name ?? 'Eigener Sport', back), h('p', { className: 'muted sport-day' }, sportIcon(sport?.id), workout ? `${workout.name}, ${dayTitle(day)}` : dayTitle(day)),
+      best,
       !sport && h('div', { className: 'text-field' }, h('label', { htmlFor: 'name' }, 'Name'), name),
       h('section', { className: 'card fields' },
         moving && field('Strecke', distance, moving.distance), field('Dauer', minutes, 'min'),
@@ -119,8 +134,9 @@ async function sportView(day: Day, sport: Sport | undefined, startName: string, 
           h('label', {}, kcal, h('span', {}, 'kcal')),
           h('button', { type: 'button', className: 'round', 'aria-label': '10 kcal mehr', onclick: () => step(10) }, icon('plus'))),
         note, reset),
+      workout && setList(workout),
       h('div', { className: 'dock' }, save),
-      activity && h('div', { className: 'stack' }, iconButton('trash', 'Löschen', () => void db.activities.delete(activity.id).then(() => backTo(target))))),
+      activity && h('div', { className: 'stack' }, iconButton('trash', 'Löschen', () => void deleteActivity(activity).then(() => backTo(target))))),
   }
 }
 

@@ -1,7 +1,7 @@
 # Kalorientracker
 
 Installable calorie and fasting PWA for Android and iOS. All entries stay on the device.
-Diary with barcode scan and food search, goals, fasting timer, recipes, evaluation, backup file.
+Diary with barcode scan and food search, goals, fasting timer, recipes, sports, training plan, evaluation, backup file.
 
 ## Development
 
@@ -28,6 +28,7 @@ In the repository settings, set Pages > Source to "GitHub Actions" once.
 - `src/ui`: views, no framework; `icons.ts` has all drawings, `motion.ts` the animations, `router.ts` views and bottom sheets
 - `src/core/drinks.ts`: which drinks among the entries count as water
 - `src/core/sports.ts`: energy of sports from distance, duration, climb, effort and weight, always without resting energy
+- `src/core/training.ts`: training plan: exercises with the equipment they need, spreading sports over the week, rebuilding without losing manual changes, progression. `src/data/training.ts` stores workouts; each has exactly one activity with the same id
 - `src/theme.css`: all colours
 
 The IndexedDB schema is versioned in `src/data/db.ts`. Published versions are never changed, only followed by an upgrade.
