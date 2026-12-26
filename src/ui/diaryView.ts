@@ -153,7 +153,7 @@ export async function diaryView(): Promise<View> {
   }
   tick()
   const timer = window.setInterval(tick, 20_000)
-  const fasting = day === today && h('button', { type: 'button', className: 'card fast-row', onclick: () => replace(tab(1)) }, h('span', { className: 'fast-ring' }, fastRing.element, icon('clock')), fastText, icon('next'))
+  const fasting = day === today && h('button', { type: 'button', className: 'card fast-row', onclick: () => replace(tab(2)) }, h('span', { className: 'fast-ring' }, fastRing.element, icon('clock')), fastText, icon('next'))
 
   // One glass per 250 ml; the goal decides how many there are.
   const count = Math.min(12, Math.max(1, Math.ceil((goals.water ?? 2000) / GLASS)))

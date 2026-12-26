@@ -41,6 +41,7 @@ const LINES = {
   trophy: 'M8 4.5h8v5a4 4 0 0 1-8 0zM8 6H4.5v1.5A3 3 0 0 0 8 10.4M16 6h3.5v1.5a3 3 0 0 1-3.5 2.9M12 13.5V17M8.5 19.5h7M10 17h4v2.5h-4z',
   play: 'M8 5.5v13l10.5-6.5z',
   plan: 'M5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-12A1.5 1.5 0 0 1 5.5 5zM4 9.5h16M8 3v3.5M16 3v3.5M8.5 14.5l2.5 2.5 4.5-4.5',
+  dumbbell: SPORT_LINES['strength']!,
   pencil: 'M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM14 7l3 3',
 } as const
 export type IconName = keyof typeof LINES

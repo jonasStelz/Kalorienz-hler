@@ -579,3 +579,5 @@ figure { margin: 12px 0; }
   .sets li { gap: 6px; } .sets label { gap: 3px; padding-right: 6px; } .sets label input { padding-left: 2px; font-size: 1.05rem; } .sets label > span { font-size: .78rem; } .tick { width: 46px; }
   .rest { gap: 8px; padding-inline: 8px; } .rest strong { font-size: 1.3rem; } .rest button { padding-inline: 10px; } .rest .fast-ring { display: none; }
 }
+/* Above the bar, not behind it. */
+.with-tabs .dock { bottom: calc(74px + env(safe-area-inset-bottom)); }
