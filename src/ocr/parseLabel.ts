@@ -11,6 +11,8 @@ export interface LabelReading {
 }
 
 const LABELS: [Exclude<Nutrient, 'kcal'>, RegExp][] = [
+  // Not "ungesättigt", "unsaturated" or "insaturés".
+  ['saturated', /(?<!un)ges.tt|(?<!un|in)satur/i],
   ['sugar', /zucker|sugars?\b|sucres|zuccheri/i],
   ['carbs', /kohlen\s?h[yv]drat|carboh[yv]drate|glucides|carboidrati/i],
   ['protein', /eiwei|protein|prot[ée]ines/i],
@@ -18,7 +20,8 @@ const LABELS: [Exclude<Nutrient, 'kcal'>, RegExp][] = [
   ['fat', /\bfett\b|\bfat\b|mati[èe]res grasses|\bgrassi\b/i],
 ]
 /** Rows that mention a nutrient word but are not that nutrient. */
-const NOT_FAT = /ges[äa]tt|satur|fetts[äa]ur/i
+const NOT_FAT = /ges.tt|satur|fetts.ur/i
+const UNSATURATED = /unges.tt|(?:un|in)satur/i
 
 interface Cell {
   value: number
@@ -135,7 +138,7 @@ export function parseLabel(text: string): LabelReading {
       let cells = readCells(line.slice(match.index), key)
       const next = lines[index + 1]
       // Long multilingual labels wrap: take the numbers from the next line if it has no own label.
-      if (cells.length === 0 && next && !LABELS.some(([, p]) => p.test(next)) && !NOT_FAT.test(next)) cells = readCells(next, key)
+      if (cells.length === 0 && next && !LABELS.some(([, p]) => p.test(next)) && !(key === 'saturated' ? UNSATURATED : NOT_FAT).test(next)) cells = readCells(next, key)
       const cell = cells[Math.min(column, cells.length - 1)]
       if (!cell) continue
       found[key] = cell
@@ -144,7 +147,7 @@ export function parseLabel(text: string): LabelReading {
     }
   })
 
-  for (const key of ['fat', 'carbs', 'protein', 'sugar', 'salt'] as const) nutrients[key] = found[key]?.value ?? null
+  for (const key of ['fat', 'saturated', 'carbs', 'protein', 'sugar', 'salt'] as const) nutrients[key] = found[key]?.value ?? null
   const energy = readEnergy(lines, column, kcalFromMacros(nutrients))
   nutrients.kcal = energy.kcal
   if (energy.kcal !== null && !energy.certain) uncertain.add('kcal')
@@ -170,8 +173,9 @@ export function parseLabel(text: string): LabelReading {
       }
     }
   }
-  for (const key of ['fat', 'carbs', 'protein', 'sugar', 'salt'] as const) if (found[key]?.alternative != null) uncertain.add(key)
-  const { sugar, carbs } = nutrients
+  for (const key of ['fat', 'saturated', 'carbs', 'protein', 'sugar', 'salt'] as const) if (found[key]?.alternative != null) uncertain.add(key)
+  const { sugar, carbs, saturated, fat } = nutrients
+  if (saturated !== null && fat !== null && saturated > fat && found.saturated!.alternative !== null) nutrients.saturated = found.saturated!.alternative
   if (sugar !== null && carbs !== null && sugar > carbs && found.sugar!.alternative !== null) nutrients.sugar = found.sugar!.alternative
 
   return {

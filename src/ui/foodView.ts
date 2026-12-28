@@ -1,6 +1,6 @@
 import { isDay } from '../core/dates'
 import { isInStoreCode } from '../core/gtin'
-import { findIssues, missingNutrients, NUTRIENT_LABELS, NUTRIENTS } from '../core/nutrition'
+import { findIssues, missingNutrients, FULL_LABELS, NUTRIENTS } from '../core/nutrition'
 import { scale } from '../core/totals'
 import { db, MEALS, newId, type Meal, type Portion, type Product } from '../data/db'
 import { changePrefs, deleteFood, getPrefs, type Food } from '../data/foods'
@@ -100,7 +100,8 @@ export async function foodView(food: Food, target: Target, product: Product | nu
         h('strong', {}, 'Noch keine Nährwerte'),
         h('div', { className: 'stack' }, iconButton('camera', 'Tabelle fotografieren', leaveTo(actions.photo), 'primary'), iconButton('pencil', 'Eintippen', leaveTo(() => actions.edit())))),
       !empty && missing.length > 0 && h('div', { className: 'notice warn' },
-        h('strong', {}, `Fehlt: ${missing.map((key) => NUTRIENT_LABELS[key].replace('davon ', '')).join(', ')}`),
+        h('strong', {}, `Fehlt: ${missing.map((key) => FULL_LABELS[key]).join(', ')}`),
+        actions && product?.source === 'off' && !product.edited && iconButton('reload', 'Neu laden', actions.reload),
         actions && iconButton('camera', 'Tabelle fotografieren', leaveTo(actions.photo))),
       issueBox(issues,
         wantsAlcohol && actions !== null && iconButton('plus', 'Alkohol eintragen', leaveTo(() => actions.edit('alcohol')), 'primary'),

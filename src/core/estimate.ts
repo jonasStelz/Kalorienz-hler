@@ -12,7 +12,7 @@ const amount = (value: unknown, max: number): number | null =>
 export interface MealEstimate { dish: string; items: Estimate[] }
 
 /**
- * Reads the answer of an image recognition: {"dish","items":[{"name","drink","grams","kcal","fat","carbs","sugar","protein","salt"}]}
+ * Reads the answer of an image recognition: {"dish","items":[{"name","drink","grams","kcal","fat","saturated","carbs","sugar","protein","salt"}]}
  * with the values for the estimated amount, not per 100 g. Text around the JSON is ignored.
  * Unusable items are left out and unusable values are unknown. null means there is no such answer in the text.
  */

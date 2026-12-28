@@ -2,7 +2,7 @@ import { addDays, dayHeading, dayTitle, fromDay, isDay, periodRange, toDay, type
 import { drinkUnit } from '../core/drinks'
 import { groupDishes } from '../core/dish'
 import { fastingState, formatDuration, type Fast } from '../core/fasting'
-import type { Goals } from '../core/goals'
+import { saturatedLimit, type Goals } from '../core/goals'
 import { NUTRIENT_LABELS } from '../core/nutrition'
 import { addUp } from '../core/totals'
 import { db, MEALS, newId } from '../data/db'
@@ -111,6 +111,7 @@ export async function diaryView(): Promise<View> {
     goal === null
       ? button('Tagesziel festlegen', () => open(goalsView), 'primary')
       : h('p', { className: 'muted goal-line' }, `Ziel ${formatNumber(goal, 0)} kcal`))
+  const limit = saturatedLimit(goals)
   const macros = h('section', { className: 'card' }, h('div', { className: 'macros' }, ...MACROS.map((key) => {
       const target = goals[key]
       // More protein than planned is nothing to warn about.
@@ -118,6 +119,8 @@ export async function diaryView(): Promise<View> {
         bar(key, target ? totals[key].value / target : 0),
         h('p', {}, h('strong', {}, (totals[key].partial ? 'mind. ' : '') + formatNumber(totals[key].value, 0)), target === null ? ' g' : ` / ${formatNumber(target, 0)} g`))
     })),
+    data.entries.length > 0 && h('button', { type: 'button', onclick: () => openStats('saturated', 'week', day), className: `link part-of-fat${isOver(totals.saturated.value, limit) ? ' over' : ''}` }, NUTRIENT_LABELS.saturated,
+      h('span', {}, h('strong', {}, (totals.saturated.partial ? 'mind. ' : '') + formatNumber(totals.saturated.value, 0)), limit === null ? ' g' : ` / ${formatNumber(limit, 0)} g`)),
     data.entries.length > 0 && h('details', {}, h('summary', {}, 'Alle Nährwerte'), totalsTable('Summe des Tages', totals)))
 
   const meals = MEALS.map((meal) => {

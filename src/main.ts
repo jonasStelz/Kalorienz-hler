@@ -1,7 +1,8 @@
 import { registerSW } from 'virtual:pwa-register'
 import { log } from './data/db'
+import { fillSaturated } from './data/foods'
 import { h } from './ui/dom'
-import { startRouter } from './ui/router'
+import { refresh, startRouter } from './ui/router'
 import { tab } from './ui/tabs'
 import { startTheme } from './ui/theme'
 import './theme.css'
@@ -21,3 +22,4 @@ const updateSW = registerSW({
 // Ask the browser not to clear our data when storage runs low.
 void navigator.storage?.persist?.()
 startRouter(tab(0))
+void fillSaturated().then((changed) => { if (changed) refresh() }).catch((error: unknown) => log(`Gesättigte Fettsäuren: ${String(error)}`))

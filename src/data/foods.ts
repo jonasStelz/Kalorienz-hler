@@ -1,5 +1,5 @@
 import { drinkUnit } from '../core/drinks'
-import type { Nutrients } from '../core/nutrition'
+import { impliedSaturated, type Nutrients } from '../core/nutrition'
 import { normalise, search, spellings } from '../core/search'
 import { perPortion, type Unit } from '../core/totals'
 import { db, type FoodPrefs, type Portion, type Product, type Recipe } from './db'
@@ -16,10 +16,10 @@ export interface Food {
   image?: string
 }
 
-type BlsRow = [code: string, name: string, kcal: number | null, fat: number | null, carbs: number | null, sugar: number | null, protein: number | null, salt: number | null]
+type BlsRow = [code: string, name: string, kcal: number | null, fat: number | null, carbs: number | null, sugar: number | null, protein: number | null, salt: number | null, saturated: number | null]
 
-const fromBls = ([code, name, kcal, fat, carbs, sugar, protein, salt]: BlsRow): Food => {
-  const per = { kcal, fat, carbs, sugar, protein, salt }
+const fromBls = ([code, name, kcal, fat, carbs, sugar, protein, salt, saturated]: BlsRow): Food => {
+  const per = { kcal, fat, saturated: saturated ?? impliedSaturated(fat), carbs, sugar, protein, salt }
   return { key: `bls:${code}`, name, brand: '', unit: drinkUnit({ name, unit: 'g', per }), per, portions: [], kind: 'bls' }
 }
 
@@ -80,6 +80,29 @@ export async function findByName(name: string, inTable: boolean): Promise<Food |
   if (!inTable) return null
   const table = await loadBls()
   return table.find(({ food }) => food.name.replace(/,? roh$/, '').split('/').some((part) => normalise(part) === wanted))?.food ?? null
+}
+
+/**
+ * Entries and recipes from before version 0.10 lack saturated fat. Those copied from the built-in table get it from there.
+ * All other values stay as they are. Returns whether anything changed.
+ */
+export async function fillSaturated(): Promise<boolean> {
+  const lacks = (item: { key: string; per: Nutrients }) => item.key.startsWith('bls:') && item.per.saturated === null
+  let entries = await db.entries.where('key').startsWith('bls:').filter(lacks).toArray()
+  let recipes = (await db.recipes.toArray()).filter((recipe) => recipe.ingredients.some(lacks))
+  if (entries.length + recipes.length === 0) return false
+  const known = new Map((await loadBls()).map(({ food }) => [food.key, food.per.saturated]))
+  // The table itself has a few gaps.
+  const fillable = (item: { key: string; per: Nutrients }) => lacks(item) && known.get(item.key) != null
+  entries = entries.filter(fillable)
+  recipes = recipes.filter((recipe) => recipe.ingredients.some(fillable))
+  if (entries.length + recipes.length === 0) return false
+  const fill = (item: { key: string; per: Nutrients }) => { if (fillable(item)) item.per.saturated = known.get(item.key)! }
+  await db.transaction('rw', db.entries, db.recipes, async () => {
+    await db.entries.where('id').anyOf(entries.map((entry) => entry.id)).modify(fill)
+    await db.recipes.where('id').anyOf(recipes.map((recipe) => recipe.id)).modify((recipe) => recipe.ingredients.forEach(fill))
+  })
+  return true
 }
 
 const noPrefs = (key: string): FoodPrefs => ({ key, favorite: 0, portions: [], lastAmount: null, lastUsed: 0 })

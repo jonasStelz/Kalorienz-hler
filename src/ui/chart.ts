@@ -15,7 +15,7 @@ function column(x: number, y: number, width: number, bottom: number): string {
 }
 
 /** One series: columns from zero, or a line with its own range (weight). Tap or arrow keys show a value. */
-export function chart(points: Point[], options: { kind: 'columns' | 'line'; goal: number | null; format: (value: number) => string; name: string }): HTMLElement {
+export function chart(points: Point[], options: { kind: 'columns' | 'line'; goal: number | null; /** The goal is a limit. */ limit?: boolean; format: (value: number) => string; name: string }): HTMLElement {
   const values = points.flatMap((point) => (point.value === null ? [] : [point.value]))
   const all = options.goal === null ? values : [...values, options.goal]
   const ticks = options.kind === 'line' ? axis(Math.min(...all), Math.max(...all)) : axis(0, Math.max(...all, 1))
@@ -56,7 +56,7 @@ export function chart(points: Point[], options: { kind: 'columns' | 'line'; goal
   }
   if (options.goal !== null) {
     root.append(svg('line', { x1: LEFT, x2: WIDTH - 4, y1: yOf(options.goal), y2: yOf(options.goal), class: 'goal' }),
-      svg('text', { x: WIDTH - 4, y: yOf(options.goal) - 5, class: 'goal-text', 'text-anchor': 'end' }, `Ziel ${options.format(options.goal)}`))
+      svg('text', { x: WIDTH - 4, y: yOf(options.goal) - 5, class: 'goal-text', 'text-anchor': 'end' }, `${options.limit ? 'Grenze' : 'Ziel'} ${options.format(options.goal)}`))
   }
 
   const describe = (point: Point) => `${point.title}: ${point.value === null ? 'nichts eingetragen' : (point.partial ? 'mind. ' : '') + options.format(point.value)}`

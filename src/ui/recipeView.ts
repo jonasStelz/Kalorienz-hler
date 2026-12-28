@@ -1,4 +1,4 @@
-import { missingNutrients, NUTRIENT_LABELS, NUTRIENTS } from '../core/nutrition'
+import { missingNutrients, FULL_LABELS, NUTRIENTS } from '../core/nutrition'
 import { perPortion, scale } from '../core/totals'
 import { db, newId, type Recipe } from '../data/db'
 import { deleteFood, fromRecipe, getFood } from '../data/foods'
@@ -63,7 +63,7 @@ function recipeView(draft: Recipe, exists: boolean): View {
     const per = perPortion(draft.ingredients, draft.portions)
     const gaps = missingNutrients(per).map((key) => {
       const names = draft.ingredients.filter((item) => item.per[key] === null).map((item) => item.name)
-      return h('li', {}, `${NUTRIENT_LABELS[key].replace('davon ', '')}: fehlt bei ${names.join(', ')}`)
+      return h('li', {}, `${FULL_LABELS[key]}: fehlt bei ${names.join(', ')}`)
     })
     result.replaceChildren(h('section', { className: 'card' }, nutrientTable('Je Portion', per)),
       ...(gaps.length > 0 ? [h('div', { className: 'notice warn' }, h('strong', {}, 'Angaben fehlen'), h('ul', {}, ...gaps))] : []))

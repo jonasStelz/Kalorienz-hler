@@ -1,4 +1,4 @@
-import { computeGoals, KCAL_PER_KG, MIN_KCAL, PAL_LEVELS, type Goals, type Profile } from '../core/goals'
+import { computeGoals, KCAL_PER_KG, MIN_KCAL, PAL_LEVELS, SATURATED_PERCENT, type Goals, type Profile } from '../core/goals'
 import { IN_GOAL } from '../core/status'
 import { getGoals } from '../data/days'
 import { db, getSetting, setSetting } from '../data/db'
@@ -86,6 +86,7 @@ export async function goalsView(): Promise<View> {
           h('p', {}, 'Gesamtumsatz = Ruheumsatz × Aktivitätsfaktor. Der Faktor steht bei der Auswahl in Klammern. Das Alter ist das laufende Jahr minus Geburtsjahr.'),
           h('p', {}, `Für 1 kg Körpergewicht werden ${formatNumber(KCAL_PER_KG, 0)} kcal angesetzt. 0,5 kg pro Woche sind also 550 kcal am Tag.`),
           h('p', {}, 'Gramm: Kohlenhydrate und Eiweiß 4 kcal/g, Fett 9 kcal/g.'),
+          h('p', {}, `Grenze für gesättigte Fettsäuren: ${SATURATED_PERCENT} % der Energie des Tagesziels, nach der WHO.`),
           h('p', {}, `Untergrenze für den Vorschlag: ${formatNumber(MIN_KCAL.f, 0)} kcal (Frau), ${formatNumber(MIN_KCAL.m, 0)} kcal (Mann).`),
           h('p', {}, 'Sport ist im Faktor schon enthalten. Rechne ihn nur dazu, wenn du deinen Alltag ohne Sport gewählt hast.'),
           h('p', {}, `Als „im Ziel“ zählt ein Tag mit ${IN_GOAL.from * 100} bis ${IN_GOAL.to * 100} % des Tagesziels.`),

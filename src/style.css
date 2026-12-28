@@ -108,7 +108,7 @@ details[open] > summary::after { transform: rotate(-135deg); }
 .nutrients th { text-align: left; font-weight: 400; }
 .nutrients td { text-align: right; font-weight: 600; }
 .nutrients th, .nutrients td { padding: 9px 0; border-top: 1px solid var(--line); }
-.nutrients .sugar th { padding-left: 16px; color: var(--muted); }
+.nutrients .sugar th, .nutrients .saturated th { padding-left: 16px; color: var(--muted); }
 .nutrients .unknown td { color: var(--muted); font-weight: 400; font-style: italic; }
 .nutrients .flagged td { text-decoration: underline wavy var(--error); text-underline-offset: 4px; }
 
@@ -232,6 +232,8 @@ form > .primary { width: 100%; margin-top: 12px; }
 .macro p { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
 .macro p strong { font-size: 1.1rem; color: var(--ink); }
 .macro.over p strong { color: var(--error); }
+.part-of-fat strong { color: var(--ink); }
+.part-of-fat.over strong { color: var(--error); }
 .track { height: 7px; margin: 6px 0; border-radius: 4px; background: color-mix(in srgb, var(--c) 18%, transparent); overflow: hidden; }
 .fill { height: 100%; border-radius: inherit; background: var(--c); }
 
@@ -587,6 +589,7 @@ figure { margin: 12px 0; }
 .link { min-height: 0; margin: 0 !important; padding: 0; border-radius: 12px; background: none; color: inherit; font-weight: inherit; text-align: inherit; }
 .link.energy { width: 100%; text-align: center; font-weight: 400; }
 .link.macro { text-align: left; font-weight: 400; }
+.link.part-of-fat { display: flex; justify-content: flex-end; align-items: center; gap: 8px; width: 100%; min-height: 40px; color: var(--muted); font-size: .85rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .link.card-head { width: 100%; text-align: left; font-weight: 400; min-height: 32px; }
 .link.readout-row { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 12px !important; min-height: 32px; text-align: left; font-weight: 400; }
 .readout-row .readout { margin: 0; }
