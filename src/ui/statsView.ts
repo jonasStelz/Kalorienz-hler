@@ -89,9 +89,9 @@ export async function statsView(): Promise<View> {
         change === null
           ? h('div', {}, h('span', {}, 'Spanne'), h('strong', {}, exact.length === 0 ? 'unbekannt' : `${formatNumber(Math.min(...exact), digits)} bis ${format(Math.max(...exact))}`))
           : h('div', {}, h('span', {}, 'Veränderung'), h('strong', {}, `${change > 0 ? '+' : change < 0 ? '−' : ''}${format(Math.abs(change))}`))),
-      chart(points, { kind: measure === 'weight' ? 'line' : 'columns', goal, format, name: `${label}, ${periodTitle(period, day)}` }),
+      chart(points, { kind: measure === 'weight' ? 'line' : 'columns', goal, limit: measure === 'saturated', format, name: `${label}, ${periodTitle(period, day)}` }),
       h('p', { className: 'muted' }, `${values.length} ${values.length === 1 ? 'Tag' : 'Tage'} mit Einträgen${partial ? ', hell: mindestens' : ''}`),
       h('details', {}, h('summary', {}, 'Als Tabelle'), h('table', { className: 'nutrients' }, h('tbody', {}, ...points.filter((point) => point.value !== null).map((point) =>
         h('tr', {}, h('th', { scope: 'row' }, point.title), h('td', {}, (point.partial ? 'mind. ' : '') + format(point.value!)))))),
-        goal !== null && h('p', { className: 'muted' }, `Ziel: ${format(goal)}`)))) }
+        goal !== null && h('p', { className: 'muted' }, `${measure === 'saturated' ? 'Grenze' : 'Ziel'}: ${format(goal)}`)))) }
 }

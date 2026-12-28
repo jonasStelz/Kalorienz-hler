@@ -1,8 +1,8 @@
 import type { DayData } from '../data/days'
 import { daysBetween, fromDay, periodRange, type Day, type Period } from './dates'
 import { HOUR, type Fast } from './fasting'
-import type { Goals } from './goals'
-import { NUTRIENT_LABELS, type Nutrient } from './nutrition'
+import { saturatedLimit, type Goals } from './goals'
+import { FULL_LABELS, NUTRIENT_LABELS, type Nutrient } from './nutrition'
 
 export type Measure = Nutrient | 'water' | 'weight' | 'steps' | 'activity' | 'fasting'
 
@@ -12,6 +12,7 @@ export const MEASURES: Record<Measure, { label: string; unit: string; digits: nu
   sugar: { label: 'Zucker', unit: 'g', digits: 0 },
   protein: { label: NUTRIENT_LABELS.protein, unit: 'g', digits: 0 },
   fat: { label: NUTRIENT_LABELS.fat, unit: 'g', digits: 0 },
+  saturated: { label: FULL_LABELS.saturated, unit: 'g', digits: 0 },
   salt: { label: NUTRIENT_LABELS.salt, unit: 'g', digits: 1 },
   water: { label: 'Wasser', unit: 'ml', digits: 0 },
   weight: { label: 'Gewicht', unit: 'kg', digits: 1 },
@@ -61,6 +62,7 @@ export function series(measure: Measure, period: Exclude<Period, 'day'>, day: Da
 export function goalFor(measure: Measure, goals: Goals): number | null {
   // With activities added the energy goal differs from day to day, so there is no single line.
   if (measure === 'kcal') return goals.addActivity ? null : goals.kcal
+  if (measure === 'saturated') return saturatedLimit(goals)
   return measure === 'carbs' || measure === 'fat' || measure === 'protein' || measure === 'water' ? goals[measure] : null
 }
 

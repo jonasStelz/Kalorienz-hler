@@ -3,7 +3,7 @@ import type { Day } from '../core/dates'
 import { findDishes, type Dish } from '../core/dish'
 import type { Guess } from '../core/estimate'
 import type { Fast } from '../core/fasting'
-import type { Basis, Extras, Nutrients } from '../core/nutrition'
+import { impliedSaturated, type Basis, type Extras, type Nutrients } from '../core/nutrition'
 import type { Ingredient, Unit } from '../core/totals'
 import type { Exercise, Plan, WorkoutItem } from '../core/training'
 
@@ -119,6 +119,19 @@ db.version(2).stores({
 db.version(3).upgrade((transaction) => addDishes(transaction.table('entries') as unknown as typeof db.entries))
 // Training plan. Nothing that was there before changes.
 db.version(4).stores({ plans: 'id', exercises: 'id', workouts: 'id, date' })
+
+// Saturated fat. It is unknown in what was stored so far, unless there is no fat at all.
+db.version(5).upgrade(async (transaction) => {
+  await transaction.table('products').toCollection().modify((row) => addSaturated('products', row))
+  await transaction.table('entries').toCollection().modify((row) => addSaturated('entries', row))
+  await transaction.table('recipes').toCollection().modify((row) => addSaturated('recipes', row))
+})
+
+/** Adds saturated fat to a row from before it was stored: unknown, or 0 without any fat. Also for backups, so the row may be damaged. */
+export function addSaturated(table: string, row: any): void {
+  const values = table === 'products' ? [row?.nutrients] : table === 'entries' ? [row?.per] : table === 'recipes' && Array.isArray(row?.ingredients) ? row.ingredients.map((item: any) => item?.per) : []
+  for (const per of values) if (typeof per === 'object' && per !== null && per.saturated === undefined) per.saturated = impliedSaturated(per.fat)
+}
 
 /** Also for backups from before dishes were stored. */
 export async function addDishes(table: EntityTable<Entry, 'id'>): Promise<void> {

@@ -12,6 +12,8 @@ import openpyxl
 COLUMNS = {
     "ENERCC": "[kcal/100g]", "FAT": "[g/100g]", "CHO": "[g/100g]",
     "SUGAR": "[g/100g]", "PROT625": "[g/100g]", "NACL": "[g/100g]",
+    # Last, because an open page of an older version reads the columns before it by position.
+    "FASAT": "[g/100g]",
 }
 special = Counter()
 

@@ -39,7 +39,7 @@ describe('codes', () => {
   })
 })
 
-const spread = { kcal: 539, fat: 30.9, carbs: 57.5, sugar: 56.3, protein: 6.3, salt: 0.107 }
+const spread = { kcal: 539, fat: 30.9, saturated: 10.6, carbs: 57.5, sugar: 56.3, protein: 6.3, salt: 0.107 }
 
 describe('nutrition', () => {
   it('keeps unknown values unknown', () => {
@@ -53,7 +53,7 @@ describe('nutrition', () => {
     expect(findIssues({ ...spread, kcal: 2252 }, 'g')[0]!.text).toContain('kJ')
     expect(findIssues({ ...spread, sugar: 70 }, 'g').some((i) => i.fields.includes('sugar'))).toBe(true)
     expect(findIssues({ ...spread, kcal: 200 }, 'g')).toHaveLength(1)
-    expect(findIssues({ kcal: 42, fat: 0, carbs: 10.6, sugar: 10.6, protein: 0, salt: 0 }, 'ml')).toEqual([])
+    expect(findIssues({ kcal: 42, fat: 0, saturated: 0, carbs: 10.6, sugar: 10.6, protein: 0, salt: 0 }, 'ml')).toEqual([])
   })
   it('parses decimals', () => {
     expect(parseDecimal(' 1,5 ')).toBe(1.5)
@@ -127,7 +127,7 @@ Kohlenhydrate 17,6 g 58,7 g
 davon Zucker 0,2 g 0,7 g
 Eiweiß 4,1 g 13,5 g
 Salz 0,01 g 0,02 g`)
-    expect(r.nutrients).toEqual({ kcal: 372, fat: 7, carbs: 58.7, sugar: 0.7, protein: 13.5, salt: 0.02 })
+    expect(r.nutrients).toEqual({ kcal: 372, fat: 7, saturated: null, carbs: 58.7, sugar: 0.7, protein: 13.5, salt: 0.02 })
   })
   it('recovers from g read as 9 and swapped energy order', () => {
     const r = parseLabel(`je 100 ml
@@ -139,7 +139,7 @@ davon Zucker 11,2 9
 Eiweiß 0,2 g
 Salz <0,01 g`)
     expect(r.basis).toBe('ml')
-    expect(r.nutrients).toMatchObject({ kcal: 47, fat: 0.5, carbs: 11.2, sugar: 11.2, protein: 0.2 })
+    expect(r.nutrients).toMatchObject({ kcal: 47, fat: 0.5, saturated: 0.1, carbs: 11.2, sugar: 11.2, protein: 0.2 })
     expect(r.uncertain).toContain('carbs')
   })
   it('converts when only kJ is legible and leaves gaps unknown', () => {
@@ -157,7 +157,18 @@ davon Zucker  563g  8,49
 Eiweiß  6,39  0,99g
 Salz  0,1079  0,016 g`)
     expect(r.nutrients).toEqual(spread)
-    expect(r.uncertain).toEqual(['fat', 'carbs', 'sugar', 'protein', 'salt'])
+    expect(r.uncertain).toEqual(['fat', 'saturated', 'carbs', 'sugar', 'protein', 'salt'])
+  })
+  it('keeps saturated apart from unsaturated fat', () => {
+    const r = parseLabel(`pro 100 g
+Fett 92 g
+davon gesättigte
+Fettsäuren 14 g
+einfach ungesättigte Fettsäuren 69 g
+mehrfach ungesättigte Fettsäuren 9 g`)
+    expect(r.nutrients).toMatchObject({ fat: 92, saturated: 14 })
+    expect(parseLabel('per 100 g\nFat 50 g\nmonounsaturated 30 g\nof which saturates 8 g').nutrients).toMatchObject({ fat: 50, saturated: 8 })
+    expect(parseLabel('pro 100 g\nFett 92 g\ndavon gesättigte Fettsäuren\nmehrfach ungesättigte Fettsäuren 9 g').nutrients.saturated).toBeNull()
   })
   it('joins cells of a tilted table to rows', () => {
     const cell = (text: string, x0: number, y0: number) => ({ text, x0, y0, x1: x0 + 100, y1: y0 + 30 })

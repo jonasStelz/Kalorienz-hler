@@ -1,30 +1,36 @@
 import 'fake-indexeddb/auto'
+import { readFileSync } from 'node:fs'
 import Dexie from 'dexie'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { groupDishes } from '../src/core/dish'
 import { emptyNutrients } from '../src/core/nutrition'
 import { BackupError, createBackup, parseBackup, restoreBackup } from '../src/data/backup'
 import { forgetCorrections, latestCorrections } from '../src/data/corrections'
 import { addDishes, db, getSetting, setSetting, type Product } from '../src/data/db'
 import { loadDays } from '../src/data/days'
-import { changePrefs, deleteFood, getPrefs, ownFoods } from '../src/data/foods'
+import { changePrefs, deleteFood, fillSaturated, getPrefs, ownFoods } from '../src/data/foods'
 
 const product: Product = {
   code: '4000417025005', name: 'Riegel', brand: 'X', basis: 'g', nutrients: { ...emptyNutrients(), kcal: 500 },
   source: 'off', edited: false, notes: [], savedAt: 1000,
 }
 
+// As stored before saturated fat was known to the app.
+const before10 = (kcal: number, fat: number | null) => ({ kcal, fat, carbs: 1, sugar: 1, protein: 1, salt: 0 })
+
 beforeAll(async () => {
   // The database exactly as version 0.1 of the app created it on the phones.
   const old = new Dexie('krume')
   old.version(1).stores({ products: 'code, savedAt', log: '++id' })
-  await old.table('products').bulkAdd([{ ...product, lastAmount: 45 }, { ...product, code: '96385074', savedAt: 2000, lastAmount: null }])
+  await old.table('products').bulkAdd([{ ...product, lastAmount: 45 }, { ...product, code: '96385074', savedAt: 2000, lastAmount: null, nutrients: before10(40, 0) }, { ...product, code: '96385081', nutrients: before10(90, 5) }])
   await old.table('log').add({ at: 1, text: 'alt' })
   old.close()
 })
 
 it('upgrades the first version without losing products', async () => {
-  expect(await db.products.count()).toBe(2)
+  expect(await db.products.count()).toBe(3)
+  expect((await db.products.get('96385074'))!.nutrients).toEqual({ ...before10(40, 0), saturated: 0 })
+  expect((await db.products.get('96385081'))!.nutrients).toEqual({ ...before10(90, 5), saturated: null })
   expect((await db.products.get(product.code))!.nutrients.kcal).toBe(500)
   expect(await getPrefs(product.code)).toEqual({ key: product.code, favorite: 0, portions: [], lastAmount: 45, lastUsed: 1000 })
   expect(await db.log.count()).toBe(1)
@@ -92,7 +98,7 @@ describe('data', () => {
   })
 
   it('accepts everything the views can store', async () => {
-    const big = { kcal: 10_000, fat: 1000, carbs: 1000, sugar: 1000, protein: 1000, salt: 1000 }
+    const big = { kcal: 10_000, fat: 1000, saturated: 1000, carbs: 1000, sugar: 1000, protein: 1000, salt: 1000 }
     await db.products.put({ ...product, code: 'own:x', name: 'n'.repeat(9000), nutrients: big, portions: [{ label: '', amount: 5000 }], alcohol: null })
     // 100 kg of an ingredient in 0.1 portions, 100 portions eaten
     await db.recipes.put({ id: 'huge', name: 'x', portions: 0.1, ingredients: Array.from({ length: 1001 }, () => ({ key: 'own:x', name: 'x', unit: 'g' as const, amount: 100_000, per: big })), updatedAt: 1 })
@@ -181,4 +187,19 @@ it('turns the foods of an old photo into one dish', async () => {
   await restoreBackup(backup, 'replace')
   expect((await db.entries.get('b'))!.dish).toEqual(dish)
   expect(groupDishes(after).map((row) => row.entries.length)).toEqual([3, 1, 1, 1, 1, 1])
+})
+
+it('adds saturated fat to a backup from before, from the food table where it can', async () => {
+  vi.stubGlobal('document', { baseURI: 'http://localhost/' })
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/bls.json', 'utf8')))
+  await Promise.all(db.tables.map((table) => table.clear()))
+  const old = (id: string, key: string) => ({ ...entry(id, '2026-12-23'), key, per: before10(348, 6.65) })
+  const data = { entries: [old('oats', 'bls:C133000'), old('bar', '4000417025005')], recipes: [{ id: 'r', name: 'Brei', portions: 1, updatedAt: 1, ingredients: [{ key: 'bls:C133000', name: 'Hafer', unit: 'g', amount: 50, per: before10(348, 6.65) }] }] }
+  await restoreBackup(parseBackup(JSON.stringify({ app: 'kalorientracker', format: 2, exportedAt: '', data })), 'replace')
+  expect((await db.entries.get('oats'))!.per).toEqual({ ...before10(348, 6.65), saturated: 1.34 })
+  expect((await db.recipes.get('r'))!.ingredients[0]!.per.saturated).toBe(1.34)
+  // A scanned product stays unknown, and there is nothing left to do.
+  expect((await db.entries.get('bar'))!.per.saturated).toBeNull()
+  expect(await fillSaturated()).toBe(false)
+  vi.unstubAllGlobals()
 })

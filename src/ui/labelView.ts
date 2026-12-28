@@ -1,3 +1,4 @@
+import { NUTRIENTS } from '../core/nutrition'
 import { log } from '../data/db'
 import { loadImage } from '../scan/decoder'
 import { parseLabel, type LabelReading } from '../ocr/parseLabel'
@@ -91,7 +92,7 @@ export function labelView(onRead: (reading: LabelReading) => void, onManual: () 
       if (gone) return
       const reading = parseLabel(text)
       const count = Object.values(reading.nutrients).filter((value) => value !== null).length
-      void log(`Tabellenfoto: ${count} von 6 Werten in ${((performance.now() - startedAt) / 1000).toFixed(1)} s\n${text.trim()}`)
+      void log(`Tabellenfoto: ${count} von ${NUTRIENTS.length} Werten in ${((performance.now() - startedAt) / 1000).toFixed(1)} s\n${text.trim()}`)
       if (count > 0) return onRead(reading)
       status.textContent = 'Es wurden keine Nährwerte erkannt. Versuche ein schärferes Foto oder tippe die Werte ein.'
     } catch (error) {

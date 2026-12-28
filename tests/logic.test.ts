@@ -12,7 +12,7 @@ import { axis, goalFor, series } from '../src/core/stats'
 import { addUp, perPortion, scale } from '../src/core/totals'
 import { emptyDay } from '../src/data/days'
 
-const oats: Nutrients = { kcal: 370, fat: 7, carbs: 59, sugar: 0.7, protein: 13.5, salt: 0.02 }
+const oats: Nutrients = { kcal: 370, fat: 7, saturated: 1.2, carbs: 59, sugar: 0.7, protein: 13.5, salt: 0.02 }
 
 describe('amounts', () => {
   it('scales g, ml and portions', () => {
@@ -27,7 +27,7 @@ describe('amounts', () => {
   })
   it('computes a recipe per portion', () => {
     const item = (unit: 'g' | 'ml', amount: number, per: Nutrients) => ({ key: 'x', name: 'x', unit, amount, per })
-    const milk: Nutrients = { kcal: 64, fat: 3.5, carbs: 4.8, sugar: 4.8, protein: 3.4, salt: null }
+    const milk: Nutrients = { kcal: 64, fat: 3.5, saturated: 2.3, carbs: 4.8, sugar: 4.8, protein: 3.4, salt: null }
     const per = perPortion([item('g', 100, oats), item('ml', 500, milk)], 2)
     expect(per.kcal).toBeCloseTo((370 + 320) / 2)
     expect(per.sugar).toBeCloseTo((0.7 + 24) / 2)
@@ -137,6 +137,10 @@ describe('evaluation', () => {
     expect(goalFor('kcal', { ...NO_GOALS, kcal: 2000 })).toBe(2000)
     expect(goalFor('kcal', { ...NO_GOALS, kcal: 2000, addActivity: true })).toBeNull()
   })
+  it('limits saturated fat to a tenth of the energy goal', () => {
+    expect(goalFor('saturated', { ...NO_GOALS, kcal: 2000 })).toBe(22)
+    expect(goalFor('saturated', NO_GOALS)).toBeNull()
+  })
   it('makes clean axis steps that cover the range', () => {
     expect(axis(0, 2150)).toEqual([0, 1000, 2000, 3000])
     for (const [low, high] of [[78.2, 80.1], [0, 0.4], [80, 80], [0, 14321]] as const) {
@@ -157,9 +161,13 @@ describe('built-in foods', () => {
     expect(new Set(rows.map((row) => row[0])).size).toBe(7140)
     for (const row of rows) for (const value of row.slice(2)) expect(value === null || (typeof value === 'number' && value >= 0)).toBe(true)
   })
+  it('has saturated fat as a part of the fat', () => {
+    expect(rows.every((row) => row.length === 9)).toBe(true)
+    expect(rows.filter(([, , , fat, , , , , saturated]) => fat != null && saturated != null && (saturated as number) > (fat as number) + 0.1).map((row) => row[1])).toEqual([])
+  })
   it('contains plausible energy values', () => {
     // Group P and rum pot contain alcohol, whose energy is not in the macros.
-    const bad = rows.filter(([code, name, kcal, fat, carbs, sugar, protein, salt]) => !code.startsWith('P') && name !== 'Rumtopf' && findIssues({ kcal, fat, carbs, sugar, protein, salt } as Nutrients, 'g').some((issue) => issue.text.includes('kJ')))
+    const bad = rows.filter(([code, name, kcal, fat, carbs, sugar, protein, salt, saturated]) => !code.startsWith('P') && name !== 'Rumtopf' && findIssues({ kcal, fat, saturated, carbs, sugar, protein, salt } as Nutrients, 'g').some((issue) => issue.text.includes('kJ')))
     expect(bad.map((row) => row[1])).toEqual([])
   })
   it('finds everyday foods, also without umlauts', () => {
@@ -211,7 +219,7 @@ describe('meal photo estimates', () => {
   })
   it('drops unusable items and values', () => {
     const items = [null, { name: 'x' }, { name: '', grams: 10 }, { name: 'a', grams: 0 }, { name: 'b', grams: 100, kcal: -5, fat: '3' }]
-    expect(parseEstimates(JSON.stringify({ items }))!.items).toEqual([{ name: 'b', grams: 100, unit: 'g', per: { kcal: null, fat: null, carbs: null, sugar: null, protein: null, salt: null } }])
+    expect(parseEstimates(JSON.stringify({ items }))!.items).toEqual([{ name: 'b', grams: 100, unit: 'g', per: { kcal: null, fat: null, saturated: null, carbs: null, sugar: null, protein: null, salt: null } }])
     expect(parseEstimates('{"dish":" Suppe ","items":[]}')).toEqual({ dish: 'Suppe', items: [] })
     for (const text of ['', 'kein Essen', '{"a":1}', '{"items":']) expect(parseEstimates(text)).toBeNull()
   })

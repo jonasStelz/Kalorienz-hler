@@ -1,5 +1,5 @@
 import type { Portion } from './db'
-import { emptyNutrients, KJ_PER_KCAL, type Basis, type Nutrients } from '../core/nutrition'
+import { emptyNutrients, impliedSaturated, KJ_PER_KCAL, type Basis, type Nutrients } from '../core/nutrition'
 
 const ENDPOINT = 'https://world.openfoodfacts.org/api/v2/product/'
 const FIELDS = 'code,product_name,product_name_de,generic_name_de,brands,quantity,product_quantity,product_quantity_unit,serving_quantity,serving_quantity_unit,categories_tags,nutriments'
@@ -92,6 +92,7 @@ export function mapProduct(raw: Record<string, unknown>): OnlineProduct {
       notes.push(`kJ und kcal passen in der Quelle nicht zusammen (${kj.toLocaleString('de-DE')} kJ).`)
   }
   nutrients.fat = per100('fat')
+  nutrients.saturated = per100('saturated-fat') ?? impliedSaturated(nutrients.fat)
   nutrients.carbs = per100('carbohydrates')
   nutrients.sugar = per100('sugars')
   nutrients.protein = per100('proteins')

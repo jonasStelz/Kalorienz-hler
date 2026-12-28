@@ -2,7 +2,8 @@ import { isDay, toDay } from '../core/dates'
 import { NUTRIENTS } from '../core/nutrition'
 import { isRecipeImage } from '../core/recipeImport'
 import { ALL_EQUIPMENT, GOALS, GROUPS } from '../core/training'
-import { addDishes, db, MEALS, setSetting } from './db'
+import { addDishes, addSaturated, db, MEALS, setSetting } from './db'
+import { fillSaturated } from './foods'
 
 /** 2: training plan, own exercises and workouts. Older versions of the app would lose them silently, so they must refuse the file. */
 export const BACKUP_FORMAT = 2
@@ -100,6 +101,7 @@ export function parseBackup(content: string): Backup {
     const rows = file.data[name] ?? []
     if (!Array.isArray(rows)) throw new BackupError(`Die Sicherung ist beschädigt (${name}).`)
     rows.forEach((row, index) => {
+      addSaturated(name, row)
       if (!CHECKS[name](row)) throw new BackupError(`Die Sicherung ist beschädigt (${name}, Eintrag ${index + 1}). Es wurde nichts geändert.`)
     })
     data[name] = name === 'settings' ? rows.filter((row: Row) => String(row.key) in SETTINGS) : rows
@@ -128,6 +130,8 @@ export async function restoreBackup(backup: Backup, mode: 'replace' | 'merge'): 
     }
     await addDishes(db.entries)
   })
+  // Only an addition: without the food table the values stay unknown.
+  await fillSaturated().catch(() => false)
 }
 
 export const markBackup = () => setSetting('lastBackup', Date.now())

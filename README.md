@@ -43,6 +43,6 @@ Meal photos: `src/data/gemini.ts` asks the Gemini API with the person's own key,
 localStorage. The latest corrections of estimates go along as a hint (`src/data/corrections.ts`). Never put a key into this repository. Google's terms require
 the paid tier when an app is made available to users in the EEA, Switzerland or the UK: read them before offering this to others.
 Basic foods (`public/bls.json`, made by `scripts/build-bls.py`): Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS) 4.0,
-[DOI 10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0), CC BY 4.0, reduced to six values and rounded.
+[DOI 10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0), CC BY 4.0, reduced to seven values and rounded.
 Sports: MET values from the [2024 Adult Compendium of Physical Activities](https://pacompendium.com), climbing from the ACSM metabolic equations.
 Bundled: zxing-wasm (MIT), Tabler Icons for the sports (MIT), tesseract.js, tesseract.js-core and Dexie (Apache-2.0), Figtree (OFL-1.1), German Tesseract data (`@tesseract.js-data/deu`).

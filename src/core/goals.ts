@@ -11,6 +11,10 @@ export interface Goals {
 
 export const NO_GOALS: Goals = { kcal: null, fat: null, carbs: null, protein: null, water: null, addActivity: false }
 
+/** WHO guideline (2023) for adults: at most 10 % of the energy from saturated fat, which has 9 kcal/g. */
+export const SATURATED_PERCENT = 10
+export const saturatedLimit = (goals: Goals): number | null => (goals.kcal === null ? null : Math.round((goals.kcal * SATURATED_PERCENT) / 100 / 9))
+
 export interface Profile {
   sex: 'f' | 'm'
   birthYear: number
