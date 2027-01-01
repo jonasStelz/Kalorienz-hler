@@ -1,5 +1,5 @@
 import { dayTitle, type Day } from '../core/dates'
-import { findSport, isMoving, LEVEL_NAMES, sportEnergy, SPORTS, usualLevel, type Sport } from '../core/sports'
+import { findSport, isMoving, LEVEL_NAMES, namedEffort, sportEnergy, SPORTS, USUAL_KG, usualLevel, type Sport } from '../core/sports'
 import { ownRate, recentSports, weightOn } from '../data/activities'
 import { db, newId, type Activity, type Workout } from '../data/db'
 import { deleteActivity, finishWorkout } from '../data/training'
@@ -45,15 +45,17 @@ export const workoutEndView = (workout: Workout, target: number): Promise<View> 
 async function sportView(day: Day, sport: Sport | undefined, startName: string, target: number, activity?: Activity, ending?: Workout): Promise<View> {
   const workout = ending ?? (activity?.workout ? await db.workouts.get(activity.workout) : undefined)
   const best = ending && (await recordList(ending))
-  const energy = sport?.energy
-  const moving = energy && isMoving(energy) ? energy : null
-  const levels = energy && !isMoving(energy) ? energy.levels : []
+  // An own sport gets its energy from its name, so this changes while typing.
+  let named = namedEffort(startName)
+  const energyNow = (): Sport['energy'] => sport?.energy ?? { levels: named.levels }
+  const levelsNow = () => { const energy = energyNow(); return isMoving(energy) ? [] : energy.levels }
+  const moving = sport && isMoving(sport.energy) ? sport.energy : null
   const knownKg = activity?.kg ?? (await weightOn(day))
   const perKm = moving?.distance === 'm' ? 1000 : 1
 
   // Typed energy wins over the calculated one until the person asks for the calculation again.
   let manual = activity !== undefined && activity.kcal !== null && activity.manual !== false
-  let level = activity?.level ?? (energy && !isMoving(energy) ? usualLevel(energy) : 0)
+  let level = activity?.level ?? usualLevel({ levels: levelsNow() })
   let rate = sport ? null : await ownRate(startName)
 
   const name = h('input', { id: 'name', value: startName, autocomplete: 'off', placeholder: 'z. B. Skateboarden', maxLength: 80 })
@@ -73,11 +75,11 @@ async function sportView(day: Day, sport: Sport | undefined, startName: string, 
   function calculate(): { kcal: number | null; note: string; wrong?: boolean } {
     const input = read()
     if (input.minutes === undefined || input.distance === undefined || input.climb === undefined || input.kg === undefined) return { kcal: null, note: '' }
-    if (!sport) return rate && input.minutes ? { kcal: rate * input.minutes, note: 'Wie beim letzten Mal' } : { kcal: null, note: '' }
-    const result = sportEnergy(sport, { kg: input.kg, minutes: input.minutes, km: input.distance && input.distance / perKm, climb: input.climb, level })
+    if (rate) return input.minutes ? { kcal: rate * input.minutes, note: 'Wie beim letzten Mal' } : { kcal: null, note: '' }
+    const result = sportEnergy(sport ?? { id: '', name: '', energy: energyNow() }, { kg: input.kg || USUAL_KG, minutes: input.minutes, km: input.distance && input.distance / perKm, climb: input.climb, level })
     if (result.tooFast) return { kcal: null, note: `${formatNumber(result.kmh!, 0)} km/h? Bitte prüfen.`, wrong: true }
-    const pace = result.kmh === null ? '' : sport.id === 'run' ? `${paceText(result.kmh)} min/km` : `${formatNumber(result.kmh, 1)} km/h`
-    return { kcal: result.kcal, note: result.kcal === null ? pace : ['Geschätzt', pace && (result.assumed ? `übliches Tempo ${pace}` : pace), `${formatNumber(input.kg!, 1)} kg`].filter(Boolean).join(' · ') }
+    const pace = result.kmh === null ? '' : sport?.id === 'run' ? `${paceText(result.kmh)} min/km` : `${formatNumber(result.kmh, 1)} km/h`
+    return { kcal: result.kcal, note: result.kcal === null ? pace : [sport || named.known ? 'Geschätzt' : 'Grob geschätzt', pace && (result.assumed ? `übliches Tempo ${pace}` : pace), input.kg ? `${formatNumber(input.kg, 1)} kg` : `angenommen ${USUAL_KG} kg`].filter(Boolean).join(' · ') }
   }
   function update(): void {
     const result = calculate()
@@ -101,8 +103,8 @@ async function sportView(day: Day, sport: Sport | undefined, startName: string, 
       if (knownKg === null && input.kg) await db.weights.put({ date: day, kg: input.kg })
       const next: Activity = {
         id: activity?.id ?? newId(), date: day, name: title, minutes: input.minutes!, kcal: input.kcal!,
-        ...(sport && { sport: sport.id, kg: input.kg! }), ...(moving && { km: input.distance && input.distance / perKm }),
-        ...(moving?.climb && { climb: input.climb! }), ...(levels.length > 0 && { level }), manual, ...(activity?.workout && { workout: activity.workout }),
+        ...(sport && { sport: sport.id }), kg: input.kg!, ...(moving && { km: input.distance && input.distance / perKm }),
+        ...(moving?.climb && { climb: input.climb! }), ...(levelsNow().length > 0 && { level }), manual, ...(activity?.workout && { workout: activity.workout }),
       }
       if (ending) await finishWorkout(ending, next)
       else await db.activities.put(next)
@@ -115,8 +117,23 @@ async function sportView(day: Day, sport: Sport | undefined, startName: string, 
   name.addEventListener('input', async () => {
     const text = name.value
     const found = await ownRate(text)
-    if (text === name.value) { rate = found; update() }
+    if (text !== name.value) return
+    const before = named.levels.length
+    rate = found
+    named = namedEffort(text)
+    if (named.levels.length !== before) level = usualLevel(named)
+    showLevels()
+    update()
   })
+  const weightField = knownKg === null && field('Dein Gewicht', weight, 'kg')
+  const effortBox = h('div')
+  /** The last typed energy of an own sport needs neither effort nor weight. */
+  function showLevels(): void {
+    const names = rate ? undefined : LEVEL_NAMES[levelsNow().length]
+    effortBox.replaceChildren(...(names ? [choice('Anstrengung', names.map((text, index) => [String(index), text]), String(level), (value) => { level = Number(value); update() })] : []))
+    if (weightField) weightField.hidden = rate !== null
+  }
+  showLevels()
   update()
 
   return {
@@ -126,8 +143,8 @@ async function sportView(day: Day, sport: Sport | undefined, startName: string, 
       h('section', { className: 'card fields' },
         moving && field('Strecke', distance, moving.distance), field('Dauer', minutes, 'min'),
         moving?.climb !== undefined && field('Bergauf', climb, 'm'),
-        sport && knownKg === null && field('Dein Gewicht', weight, 'kg')),
-      levels.length > 1 && choice('Anstrengung', LEVEL_NAMES[levels.length]!.map((text, index) => [String(index), text]), String(level), (value) => { level = Number(value); update() }),
+        weightField),
+      effortBox,
       h('section', { className: 'amount burned' },
         h('div', { className: 'stepper' },
           h('button', { type: 'button', className: 'round', 'aria-label': '10 kcal weniger', onclick: () => step(-10) }, icon('minus')),

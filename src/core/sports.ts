@@ -95,3 +95,82 @@ export function sportEnergy({ energy }: Sport, { kg, minutes, km, climb, level }
   const hours = minutes ? minutes / 60 : km! / kmh
   return { kcal: kg ? kg * (effort(energy, kmh) * hours + (energy.climb ?? 0) * (climb ?? 0)) : null, kmh, assumed, tooFast: false }
 }
+
+/** Assumed while no body weight is known, so that there is always a suggestion. */
+export const USUAL_KG = 75
+
+/** Sports and work that are not in the list, by what people call them. The first match counts, so longer words come first. */
+const WORDS: [words: RegExp, met: number[]][] = [
+  [/e-?bike|pedelec|elektro(fahr)?rad/, [4, 6, 6.8]], // 01088, 01084, 01080
+  [/mountain-?bike|\bmtb\b/, [8.5]], // 01009
+  [/spinning/, [9]], // 01270
+  [/schneeschuh/, [5.3, 10]], // 19190, 19192
+  [/schnee ?(schaufeln|schippen|räumen)/, [5.3, 6, 7.5]], // 19252, 08200, 19254
+  [/snowboard/, [7.5]], // 19201
+  [/rodel|schlitten/, [7]], // 19180
+  [/(?<!wind|kite)surfen|wellenreiten/, [3, 5]], // 18220, 18222
+  [/stand-?up|\bsup\b/, [3.8, 5, 6.5]], // 18226, 18227, 18224
+  [/kajak|kanu|paddeln/, [3.5, 5, 5.8]], // 18070, 18100, 18050
+  [/aqua|wassergymnastik/, [5.5, 7.5]], // 18355, 18358
+  [/skateboard|longboard/, [5, 6]], // 15580, 15582
+  [/reiten/, [5.5]], // 15370
+  [/minigolf/, [3.5]], // 15270
+  [/golf/, [4.5]], // 15255
+  [/bowling|kegeln/, [3, 3.8]], // 15090, 15092
+  [/eishockey/, [8, 10]], // 15360, 15362
+  [/hockey/, [7.8]], // 15350
+  [/handball/, [8, 12]], // 15330, 15320
+  [/football/, [8]], // 15210
+  [/rugby/, [6.3, 8.3]], // 15562, 15560
+  [/baseball|softball/, [5]], // 15620
+  [/squash/, [7.3, 12]], // 15652, 15650
+  [/frisbee/, [3, 8]], // 15240, 15250
+  [/trampolin/, [6.3, 10.3]], // 15700, 15702
+  [/fechten/, [6, 9.8]], // 15200, 15203
+  [/bogenschießen/, [4.3]], // 15010
+  [/billard|\bdart/, [2.5]], // 15080, 15180
+  [/tai ?chi|qi ?gong/, [3.3]], // 15670
+  [/boxen|boxsack/, [5.8, 7.8, 12.3]], // 15110, 15120, 15100
+  [/pilates/, [1.8, 2.8]], // 02103, 02105
+  [/dehnen|stretch/, [2.3]], // 02101
+  [/aerobic|zumba/, [4.8, 7.3, 8]], // 02005, 02000, 02006
+  [/zirkel|circuit/, [3.5, 5, 7.5]], // 02034, 02035, 02040
+  [/liegestütz|calisthenics|eigengewicht|klimmz|sit-?ups/, [2.8, 3.8, 7.5]], // 02024, 02022, 02020
+  [/turnen|gymnastik/, [3.8]], // 15300
+  [/stiegen|treppe/, [4.5, 6.8, 9.3]], // 17133, 17131, 17134
+  [/rasen ?mäh/, [4.5, 5, 6]], // 08125, 08120, 08110
+  [/umgraben|graben/, [3.5, 5, 7.3]], // 08045, 08050, 08052
+  [/holz ?(hacken|spalten|machen)/, [4.5, 6.5]], // 08019, 08020
+  [/garten/, [2, 3.8]], // 08066, 08245
+  [/putzen|hausarbeit|staubsaugen/, [2.5, 3.3]], // 05040, 05030
+  [/umzug|möbel/, [5.8, 9]], // 05120, 05150
+  [/hund|gassi/, [3]], // 17165
+]
+
+/** Other names of the sports in the list. Endings such as -laufen come last, so Eislaufen is not running. */
+const ALIASES: [words: RegExp, sport: string][] = [
+  [/langlauf/, 'crosscountry'], [/eislauf|schlittschuh/, 'skating'], [/inline|rollerblad|rollschuh|skaten/, 'inline'],
+  [/heimtrainer|ergometer|hometrainer/, 'ergometer'], [/crosstrainer|ellip/, 'elliptical'], [/ruder/, 'rowing'],
+  [/(?<!motor)rad(\b|fahr|tour|el)|fahrrad|(?<!motor)bike|biken|cycling/, 'bike'],
+  [/schwimm/, 'swim'], [/kraft|gewichte|hantel|fitness|\bgym\b|workout/, 'strength'], [/hiit|intervall|tabata|crossfit/, 'interval'],
+  [/yoga/, 'yoga'], [/tanz/, 'dance'], [/fu(ß|ss)ball|kicken/, 'football'], [/basketball/, 'basketball'], [/volleyball/, 'volleyball'],
+  [/tischtennis|ping ?pong/, 'tabletennis'], [/tennis|padel|pickleball/, 'tennis'], [/badminton|federball/, 'badminton'],
+  [/kletter|boulder/, 'climbing'], [/kampf|karate|judo|taekwondo|ringen|kick-?box|jiu/, 'martial'], [/seil ?(spring|hüpf)|schnur ?spring/, 'rope'],
+  [/\bski/, 'ski'], [/wander|bergsteig|bergtour/, 'hike'], [/spazier|\bgehen|walk/, 'walk'],
+  [/lauf|jogg|renn|marathon|sprint/, 'run'],
+]
+
+/** Nothing known about it: light, moderate and vigorous in the sense of the Compendium. */
+const ANY = [3, 5, 8]
+
+/** MET per effort of anything the person types. Known is false if only the effort counts. */
+export function namedEffort(name: string): { levels: number[]; known: boolean } {
+  const text = name.trim().toLowerCase()
+  const met = WORDS.find(([words]) => words.test(text))?.[1]
+  if (met) return { levels: met, known: true }
+  const id = ALIASES.find(([words]) => words.test(text))?.[1]
+  const energy = (findSport({ name: text }) ?? SPORTS.find((sport) => sport.id === id))?.energy
+  if (!energy) return { levels: ANY, known: false }
+  // Without a distance the effort stands for a speed around the usual one.
+  return { levels: isMoving(energy) ? [0.8, 1, 1.25].map((part) => effort(energy, energy.usual * part) + 1) : energy.levels, known: true }
+}

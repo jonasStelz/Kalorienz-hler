@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { findSport, isMoving, LEVEL_NAMES, sportEnergy, SPORTS, type SportInput } from '../src/core/sports'
+import { findSport, isMoving, LEVEL_NAMES, namedEffort, sportEnergy, SPORTS, type SportInput } from '../src/core/sports'
 import { ownRate, recentSports, weightOn } from '../src/data/activities'
 import { createBackup, parseBackup } from '../src/data/backup'
 import { db } from '../src/data/db'
@@ -55,6 +55,33 @@ it('has a picture and effort names for every sport', () => {
     if (!isMoving(kind) && kind.levels.length > 1) expect(LEVEL_NAMES[kind.levels.length]).toHaveLength(kind.levels.length)
   }
   expect(new Set(SPORTS.map((sport) => sport.id)).size).toBe(SPORTS.length)
+})
+
+describe('namedEffort', () => {
+  const same = (name: string, id: string) => expect(namedEffort(name), name).toEqual(namedEffort(SPORTS.find((sport) => sport.id === id)!.name))
+  it('recognises the sports of the list by other names', () => {
+    for (const [name, id] of Object.entries({ 'Rad fahren': 'bike', Radeln: 'bike', Fahrradtour: 'bike', Rennrad: 'bike', Joggen: 'run', 'Lauf im Park': 'run', Spazieren: 'walk', 'Nordic Walking': 'walk',
+      Eislaufen: 'skating', Skilanglauf: 'crosscountry', Skitour: 'ski', Bouldern: 'climbing', Tischtennis: 'tabletennis', Padel: 'tennis', Beachvolleyball: 'volleyball', Fitnessstudio: 'strength' })) same(name, id)
+  })
+  it('knows more than the list', () => {
+    expect(namedEffort('Skateboarden').levels).toEqual([5, 6])
+    expect(namedEffort('E-Bike').levels).toEqual([4, 6, 6.8])
+    expect(namedEffort('Minigolf').levels).toEqual([3.5])
+  })
+  it('finds every sport of the list by its own name', () => {
+    for (const { name, energy: kind } of SPORTS) {
+      const { levels, known } = namedEffort(name)
+      expect(known, name).toBe(true)
+      if (isMoving(kind)) expect([...levels].sort((a, b) => a - b), name).toEqual(levels)
+      else expect(levels, name).toEqual(kind.levels)
+    }
+  })
+  it('falls back to the effort alone', () => {
+    for (const name of ['', 'Quidditch', 'Motorradfahren', 'Motorbike', 'Training']) expect(namedEffort(name), name).toEqual({ levels: [3, 5, 8], known: false })
+  })
+  it('takes the usual speed as middle effort', () => {
+    expect(namedEffort('Radfahren').levels[1]! - 1).toBeCloseTo(energy('bike', { minutes: 60 }).kcal! / 80)
+  })
 })
 
 describe('own sports', () => {
