@@ -113,7 +113,7 @@ export async function diaryView(): Promise<View> {
       h('p', { className: 'side' }, h('strong', {}, burned(data)), 'verbrannt')),
     goal === null
       ? button('Tagesziel festlegen', () => open(goalsView), 'primary')
-      : h('p', { className: 'muted goal-line' }, `Ziel ${formatNumber(goal, 0)} kcal`))
+      : h('button', { type: 'button', className: 'goal-line', 'aria-label': `Tagesziel ${formatNumber(goal, 0)} kcal ändern`, onclick: () => open(goalsView) }, `Ziel ${formatNumber(goal, 0)} kcal`, icon('pencil')))
   const limit = saturatedLimit(goals)
   const macros = h('section', { className: 'card' }, h('div', { className: 'macros' }, ...MACROS.map((key) => {
       const target = goals[key]
