@@ -1,3 +1,4 @@
+import { caffeineOf } from '../core/caffeine'
 import type { Day } from '../core/dates'
 import { waterOf } from '../core/drinks'
 import { NO_GOALS, type Goals } from '../core/goals'
@@ -12,6 +13,8 @@ export interface DayData {
   waterMl: number
   /** The part of waterMl that comes from drinks among the entries. */
   drinksMl: number
+  /** Estimated mg from the drinks among the entries. */
+  caffeineMg: number
   weight: Weight | undefined
   activities: Activity[]
   activityKcal: number
@@ -42,10 +45,11 @@ export async function loadDays(first: Day, last: Day): Promise<Map<Day, DayData>
     day.totals = addUp(day.entries.map(entryNutrients))
     // Calculated from the entries each time, so it follows every change to them.
     day.drinksMl = day.entries.reduce((sum, item) => sum + waterOf(item), 0)
+    day.caffeineMg = day.entries.reduce((sum, item) => sum + caffeineOf(item), 0)
     day.waterMl = day.water.reduce((sum, item) => sum + item.ml, day.drinksMl)
     day.activityKcal = day.activities.reduce((sum, item) => sum + (item.kcal ?? 0), 0)
   }
   return days
 }
 
-export const emptyDay = (): DayData => ({ entries: [], totals: addUp([]), water: [], waterMl: 0, drinksMl: 0, weight: undefined, activities: [], activityKcal: 0, steps: undefined })
+export const emptyDay = (): DayData => ({ entries: [], totals: addUp([]), water: [], waterMl: 0, drinksMl: 0, caffeineMg: 0, weight: undefined, activities: [], activityKcal: 0, steps: undefined })

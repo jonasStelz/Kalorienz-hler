@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { dayHeading, addDays, daysBetween, isDay, periodRange, shiftPeriod, toDay } from '../src/core/dates'
 import { emptyNutrients } from '../src/core/nutrition'
+import { CAFFEINE_LIMIT, caffeineOf, COFFEES } from '../src/core/caffeine'
 import { drinkUnit, waterOf } from '../src/core/drinks'
 import { parseEstimates } from '../src/core/estimate'
 import { checkFast, fastingState, formatDuration, HOUR, type Fast } from '../src/core/fasting'
@@ -180,6 +181,28 @@ describe('built-in foods', () => {
   })
 })
 
+describe('caffeine', () => {
+  const mg = (name: string, amount: number, kcal: number | null = 1, unit: 'g' | 'ml' | 'portion' = 'ml') => Math.round(caffeineOf({ name, unit, amount, per: { ...emptyNutrients(), kcal } }))
+  it('uses the servings of EFSA', () => {
+    expect(mg('Kaffee (Getränk)', 200)).toBe(90)
+    expect(mg('Espresso', 60, 2)).toBe(80)
+    expect(mg('Schwarztee (Getränk)', 220, 0)).toBe(50)
+    expect(mg('Grüner Tee', 220, 0)).toBe(22)
+    expect(mg('Coca-Cola Zero', 355, 0)).toBe(40)
+    expect(mg('Colagetränk koffeinhaltig', 355, 41)).toBe(40)
+    expect(mg('Red Bull Energy Drink', 250, 46, 'g')).toBe(80)
+    expect(CAFFEINE_LIMIT).toBe(400)
+  })
+  it('counts one espresso in coffee with much milk', () => {
+    expect(COFFEES.map((item) => mg(item.name, item.ml, 50))).toEqual([90, 40, 40])
+    expect(mg('Latte macchiato (Getränk) mit Milch 3,5 % Fett', 200, 50)).toBe(40)
+  })
+  it('leaves out what has none and what is no drink', () => {
+    for (const [name, kcal] of [['Kaffee (Getränk) entkoffeiniert', 0], ['Colagetränk koffeinfrei', 41], ['Kaffeeersatz (Getränk)', 5], ['Kräutertee (Getränk)', 0], ['Rucola roh', 21], ['Kaffeeeis', 171], ['Bitterschokolade mit Kaffee', 563], ['Instantkaffeepulver', 150], ['Kaffeesahne mind. 10 % Fett', 124], ['Matcha Latte', 50], ['Colabier (Pilsner Bier mit Cola)', 40], ['Apfel', 52]] as const)
+      expect(mg(name, 100, kcal), name).toBe(0)
+    expect(mg('Kaffee', 1, 1, 'portion')).toBe(0)
+  })
+})
 describe('drinks that count as water', () => {
   const drink = (name: string, kcal: number | null, sugar: number | null = null) => ({ name, unit: 'g' as const, per: { ...emptyNutrients(), kcal, sugar }, amount: 200 })
   it('counts water and unsweetened tea or coffee', () => {

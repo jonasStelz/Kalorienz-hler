@@ -1,9 +1,10 @@
+import { caffeineOf } from '../core/caffeine'
 import { isDay } from '../core/dates'
 import { drinkUnit, isWater } from '../core/drinks'
 import { scale } from '../core/totals'
 import { correctionOf, guessOf } from '../data/corrections'
 import { db, MEALS } from '../data/db'
-import { button, choice, h, iconButton, numberInput, readNumber, toInput } from './dom'
+import { button, choice, formatNumber, h, iconButton, numberInput, readNumber, toInput } from './dom'
 import { icon } from './icons'
 import { formatAmount, header, MEAL_LABELS, nutrientSummary, nutrientTable } from './labels'
 import { back, type View } from './router'
@@ -16,12 +17,16 @@ export async function entryView(id: string): Promise<View> {
   let { meal } = entry
   const unit = drinkUnit(entry)
   const result = h('div', { 'aria-live': 'polite' })
+  const caffeine = h('p', { className: 'caffeine-note' })
   const table = h('section', { className: 'card' })
   const maximum = unit === 'portion' ? 100 : 10_000
   const update = () => {
     const value = readNumber(amount, 0, maximum)
     save.disabled = !value
     result.replaceChildren(value ? nutrientSummary(scale(entry.per, unit, value), ` in ${formatAmount(value, unit)}`) : '')
+    const mg = value ? caffeineOf({ ...entry, amount: value }) : 0
+    caffeine.hidden = mg === 0
+    caffeine.replaceChildren(icon('coffee'), `ca. ${formatNumber(mg, 0)} mg Koffein`)
     table.replaceChildren(value ? nutrientTable('Alle Nährwerte', scale(entry.per, unit, value)) : '')
   }
   const amount = numberInput('amount', entry.amount, { 'aria-label': 'Menge', oninput: update })
@@ -49,6 +54,7 @@ export async function entryView(id: string): Promise<View> {
           h('label', {}, amount, h('span', {}, unit === 'portion' ? 'Portionen' : unit)),
           h('button', { type: 'button', className: 'round', 'aria-label': 'Mehr', onclick: () => step(1) }, icon('plus'))),
         isWater(entry) && h('p', { className: 'counts-as-water' }, icon('drop'), 'Zählt als Wasser'),
+        caffeine,
         !entry.dish && choice('Mahlzeit', MEALS.map((key) => [key, MEAL_LABELS[key]]), meal, (value) => { meal = value }),
         // The parts of a dish move together, see dishView.
         !entry.dish && h('div', { className: 'date-row' }, h('label', { htmlFor: 'date' }, 'Tag'), date)),
