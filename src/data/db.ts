@@ -38,7 +38,7 @@ export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 export type Meal = (typeof MEALS)[number]
 
 /** Diary entry with a copy of the values, so later changes to a food do not rewrite the past. */
-export interface Entry { id: string; date: Day; meal: Meal; key: string; name: string; unit: Unit; amount: number; per: Nutrients; createdAt: number; /** Guessed from a meal photo. */ estimated?: boolean; /** What was guessed before any correction. null: do not learn from it. */ guess?: Guess | null; /** Set when the entry is one part of a photographed dish. */ dish?: Dish }
+export interface Entry { id: string; date: Day; meal: Meal; key: string; name: string; unit: Unit; amount: number; per: Nutrients; createdAt: number; /** Guessed from a meal photo. */ estimated?: boolean; /** What was guessed before any correction. null: do not learn from it. */ guess?: Guess | null; /** How much of the estimated food was eaten, 0.5 for half. Already part of the amount. Absent: all of it. */ share?: number; /** Set when the entry is one part of a photographed dish. */ dish?: Dish }
 
 export interface Recipe { id: string; name: string; portions: number; ingredients: Ingredient[]; updatedAt: number; /** Small JPEG as a data URL. */ image?: string; /** Imported ingredients that are not counted. */ skipped?: string[] }
 export interface Water { id: string; date: Day; ml: number; at: number }

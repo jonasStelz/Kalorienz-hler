@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { groupDishes } from '../src/core/dish'
 import { emptyNutrients } from '../src/core/nutrition'
 import { BackupError, createBackup, parseBackup, restoreBackup } from '../src/data/backup'
-import { forgetCorrections, latestCorrections } from '../src/data/corrections'
+import { forgetCorrections, latestCorrections, setShare } from '../src/data/corrections'
 import { addDishes, db, getSetting, setSetting, type Product } from '../src/data/db'
 import { loadDays } from '../src/data/days'
 import { changePrefs, deleteFood, fillSaturated, getPrefs, ownFoods } from '../src/data/foods'
@@ -104,7 +104,7 @@ describe('data', () => {
     await db.recipes.put({ id: 'huge', name: 'x', portions: 0.1, ingredients: Array.from({ length: 1001 }, () => ({ key: 'own:x', name: 'x', unit: 'g' as const, amount: 100_000, per: big })), updatedAt: 1 })
     await db.entries.put({ ...entry('huge', '2026-12-23'), unit: 'portion' as never, amount: 100, per: { ...big, kcal: 1e11 } })
     await db.entries.put({ ...entry('photo', '2026-12-23'), key: 'photo:1', estimated: true, guess: { name: 'x', grams: 5, kcal: null } })
-    await db.entries.put({ ...entry('photo2', '2026-12-23'), key: 'photo:2', estimated: true, guess: null, dish: { id: 'd', name: 'Teller' } })
+    await db.entries.put({ ...entry('photo2', '2026-12-23'), key: 'photo:2', estimated: true, guess: null, share: 0.5, dish: { id: 'd', name: 'Teller' } })
     await db.steps.put({ date: '2026-12-22', count: 0 })
     await db.activities.put({ id: 'z', date: '2026-12-22', name: 'x', minutes: 0, kcal: 0 })
     await changePrefs('own:x', { portions: [{ label: 'Stück', amount: 0.5 }] })
@@ -156,6 +156,28 @@ it('learns from corrected photo estimates only', async () => {
   await forgetCorrections(['5'])
   expect((await latestCorrections()).map((item) => item.id)).toEqual(['1'])
   expect(await db.entries.count()).toBe(5)
+})
+
+it('scales a whole dish afterwards without taking that for a wrong estimate', async () => {
+  await db.entries.clear()
+  const part = (id: string, amount: number, rest = {}) => ({ id, date: '2027-01-01', meal: 'lunch', key: `photo:${id}`, name: id, unit: 'g', amount,
+    per: { ...emptyNutrients(), kcal: 150 }, createdAt: 1, estimated: true, dish: { id: 'd', name: 'Teller' }, ...rest })
+  const guess = (name: string, grams: number) => ({ name, grams, kcal: 150 })
+  await db.entries.bulkAdd([part('a', 280, { guess: guess('a', 280) }), part('b', 200, { guess: guess('b', 100) }), part('c', 90), part('d', 50, { guess: null }), part('other', 70)] as never[])
+  const ids = ['a', 'b', 'c', 'd']
+  const amounts = async () => (await db.entries.bulkGet([...ids, 'other'])).map((entry) => Math.round(entry!.amount * 1000) / 1000)
+  await setShare(ids, 0.5)
+  expect(await amounts()).toEqual([140, 100, 45, 25, 70])
+  // Always from the full plate, not from what was set before.
+  await setShare(ids, 0.33)
+  await setShare(ids, 1.5)
+  expect(await amounts()).toEqual([420, 300, 135, 75, 70])
+  const learned = await latestCorrections()
+  expect(learned.map((item) => item.id)).toEqual(['b'])
+  expect(learned[0]!.correction.actual.grams).toBeCloseTo(200)
+  expect((await db.entries.get('d'))!.guess).toBeNull()
+  await setShare(ids, 1)
+  expect(await amounts()).toEqual([280, 200, 90, 50, 70])
 })
 
 it('counts tea from the meals as water and follows changes', async () => {

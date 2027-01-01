@@ -137,7 +137,7 @@ export async function diaryView(): Promise<View> {
         h('button', { type: 'button', className: 'round add', 'aria-label': `${MEAL_LABELS[meal]}: hinzufügen`, onclick: add }, icon('plus'))),
       entries.length > 0 && h('ul', { className: 'products' }, ...groupDishes(entries).map(({ dish, entries: [entry, ...others] }) => h('li', {}, dish
         ? h('button', { type: 'button', onclick: () => open(() => dishView(day, dish.id)) },
-          h('span', {}, dish.name, h('small', {}, `${others.length === 0 ? '1 Bestandteil' : `${others.length + 1} Bestandteile`}, geschätzt`)),
+          h('span', {}, dish.name, h('small', {}, `${(entry!.share ?? 1) !== 1 ? formatAmount(entry!.share!, 'portion') : others.length === 0 ? '1 Bestandteil' : `${others.length + 1} Bestandteile`}, geschätzt`)),
           h('span', { className: 'kcal' }, formatTotal('kcal', addUp([entry!, ...others].map(entryNutrients)).kcal)))
         : h('button', { type: 'button', onclick: () => open(() => entryView(entry!.id)) },
           h('span', {}, entry!.name, h('small', {}, formatAmount(entry!.amount, drinkUnit(entry!)) + (entry!.estimated ? ', geschätzt' : ''))),
