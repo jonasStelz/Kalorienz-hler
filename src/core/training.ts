@@ -230,6 +230,14 @@ export function moveSlot(plan: Plan, slot: Slot, day: number): Plan {
   return { ...plan, slots, days: [...new Set([...plan.days, day])].sort((a, b) => a - b) }
 }
 
+/** Takes one session out. The last one of a sport takes the sport with it; the routines stay for a later return. */
+export function removeSlot(plan: Plan, slot: Slot): Plan {
+  return {
+    ...plan, slots: plan.slots.filter((item) => item.day !== slot.day || item.key !== slot.key),
+    sports: plan.sports.flatMap((sport) => (sport.key !== slot.key ? [sport] : sport.perWeek > 1 ? [{ ...sport, perWeek: sport.perWeek - 1 }] : [])),
+  }
+}
+
 export interface Session extends Slot { date: Day; name: string; done: boolean }
 
 /** The sessions of the week of a day. An activity ticks off its sport: on its own day first, then the earliest open one. */
