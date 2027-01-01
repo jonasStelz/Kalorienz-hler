@@ -29,7 +29,7 @@ it('upgrades version 3 of the database without changing it', async () => {
   expect(await db.activities.toArray()).toEqual([{ id: 'old', date: MONDAY, name: 'Laufen', minutes: 30, kcal: 300, sport: 'run' }])
   expect(await db.settings.count()).toBe(1)
   expect(await db.plans.count()).toBe(0)
-  expect(db.verno).toBe(5)
+  expect(db.verno).toBe(6)
 })
 
 describe('building a plan', () => {
