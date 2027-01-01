@@ -1,4 +1,3 @@
-import type { Meal } from '../data/db'
 import { getKey } from '../data/gemini'
 import { h, iconButton } from './dom'
 import { estimateView, estimator, type DiaryTarget } from './estimateView'
@@ -7,31 +6,6 @@ import { header } from './labels'
 import { back, open, replace, type View } from './router'
 
 const MAX_LENGTH = 500
-
-const EXAMPLES: Record<Meal, string[]> = {
-  breakfast: ['2 Eier mit Schnittlauchbrot', 'Müsli mit Joghurt und Banane', 'Topfenbrot und ein Häferl Kakao'],
-  lunch: ['Schnitzel mit Erdäpfelsalat', 'großer Teller Spaghetti Bolognese', 'Käsespätzle mit grünem Salat'],
-  dinner: ['2 Scheiben Brot mit Käse und Gurkerl', 'halbe Pizza Salami', 'Erdäpfelsuppe mit einer Semmel'],
-  snack: ['Apfel und eine Handvoll Nüsse', '3 Kekse und ein Cappuccino', 'ein Stück Apfelstrudel'],
-}
-
-/** Writes one example after the other into the empty field. Returns the cleanup. */
-function showExamples(field: HTMLTextAreaElement, examples: string[]): () => void {
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  let index = Math.floor(Math.random() * examples.length)
-  let length = 0
-  let timer = 0
-  const step = () => {
-    const example = examples[index]!
-    length = still ? example.length : length + 1
-    field.placeholder = example.slice(0, length)
-    const done = length >= example.length
-    if (done) { index = (index + 1) % examples.length; length = 0 }
-    timer = window.setTimeout(step, done ? 2600 : 45)
-  }
-  step()
-  return () => clearTimeout(timer)
-}
 
 /** The words hop one after the other while they are estimated. */
 const hoppingWords = (text: string) => text.split(/\s+/).flatMap((word, index) => {
@@ -48,7 +22,7 @@ export function mealTextView(target: DiaryTarget, draft: MealText = { text: '' }
   const key = getKey()
   if (!key) return keyView(() => replace(() => mealTextView(target, draft)))
   const text = h('textarea', {
-    className: 'meal-text', rows: 3, maxLength: MAX_LENGTH, value: draft.text, 'aria-label': 'Was hast du gegessen?', enterKeyHint: 'go', 'data-focus': draft.text === '',
+    className: 'meal-text', rows: 3, maxLength: MAX_LENGTH, value: draft.text, placeholder: 'z. B. Nudeln mit Tomatensoße', 'aria-label': 'Was hast du gegessen?', enterKeyHint: 'go', 'data-focus': draft.text === '',
     oninput: () => { draft.text = text.value; update() },
     onkeydown: (event: KeyboardEvent) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); estimate() } },
   })
@@ -68,10 +42,9 @@ export function mealTextView(target: DiaryTarget, draft: MealText = { text: '' }
   }
   update()
   if (draft.start) { draft.start = false; estimate() }
-  const stopExamples = showExamples(text, EXAMPLES[target.meal])
   return {
     element: h('main', {}, header('Essen beschreiben', back), stage, status, cancel, retry,
       h('div', { className: 'stack' }, go), h('p', { className: 'muted' }, 'Text und Korrekturen gehen an Google.')),
-    leave: () => { stopExamples(); stop() },
+    leave: () => stop(),
   }
 }
