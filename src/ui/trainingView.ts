@@ -1,6 +1,6 @@
 import { dayTitle, toDay } from '../core/dates'
 import { SPORTS } from '../core/sports'
-import { ALL_EQUIPMENT, buildPlan, canDo, EQUIPMENT, EXERCISES, GOALS, GROUPS, moveSlot, newItem, sportKey, STRENGTH, weekdayName, weekdayOf,
+import { ALL_EQUIPMENT, buildPlan, canDo, EQUIPMENT, EXERCISES, GOALS, GROUPS, moveSlot, newItem, removeSlot, sportKey, STRENGTH, weekdayName, weekdayOf,
   type Equipment, type Exercise, type Group, type Kind, type Plan, type PlanInput, type PlanSport, type Routine, type RoutineItem, type Slot, type TrainingGoal } from '../core/training'
 import { recentSports } from '../data/activities'
 import { db, newId } from '../data/db'
@@ -11,6 +11,7 @@ import { holdToDrag } from './drag'
 import { bodyIcon, icon, ring, sportIcon } from './icons'
 import { header } from './labels'
 import { back, backTo, closeSheet, depth, open, openSheet, refresh, type View } from './router'
+import { hideToast, showToast } from './toast'
 import { sessionTitle, sessionWhen, startSession } from './trainingCard'
 import { setText } from './workoutParts'
 import { workoutView } from './workoutView'
@@ -34,11 +35,15 @@ async function planView(main: boolean): Promise<View> {
 
   const hero = h('section', { className: 'hero training-hero' },
     h('div', { className: 'week-count' }, ring(week.length ? done / week.length : 0, 11).element, h('strong', {}, `${done}/${week.length}`)),
-    h('div', {}, h('p', {}, running ? 'Training läuft' : next ? sessionWhen(next, today) : 'Diese Woche'), h('h2', {}, running ? running.name : next ? sessionTitle(next, state) : 'Alles geschafft')),
+    h('div', {}, h('p', {}, running ? 'Training läuft' : next ? sessionWhen(next, today) : 'Diese Woche'), h('h2', {}, running ? running.name : next ? sessionTitle(next, state) : plan.slots.length === 0 ? 'Noch kein Training' : 'Alles geschafft')),
     running ? iconButton('play', 'Weiter', () => open(() => workoutView(running.id)), 'primary')
       : next && iconButton('play', next.date > today ? 'Jetzt schon starten' : 'Start', () => void startSession(next, state), 'primary'))
 
-  const days = weekPlan(plan, (next) => void db.plans.put(next).then(refresh), weekdayOf(today), (slot) => week.some((session) => session.day === slot.day && session.key === slot.key && session.done))
+  const days = weekPlan(plan, async ({ slots, sports, days }) => {
+    // Only the week, so undoing does not take back changes to the exercises.
+    await db.plans.update('current', { slots, sports, days })
+    refresh()
+  }, weekdayOf(today), (slot) => week.some((session) => session.day === slot.day && session.key === slot.key && session.done))
 
   const strength = plan.sports.some((sport) => sport.key === STRENGTH)
   return { element: h('main', {}, header(main ? 'Training' : 'Fitnessplan', main ? undefined : back), hero,
@@ -55,13 +60,17 @@ async function planView(main: boolean): Promise<View> {
 const weekHead = () => h('div', { className: 'week-head' }, h('h2', { className: 'group' }, 'Woche'), h('p', { className: 'muted' }, 'Halten und ziehen'))
 const canMove = (plan: Plan, slot: Slot, day: number) => day === slot.day || !plan.slots.some((item) => item.day === day && item.key === slot.key)
 
-/** The sports of the week. Hold one and drag it to another day, or tap it to choose the day. */
+/** The sports of the week. Hold one and drag it to another day, or tap it to choose the day or delete it. */
 function weekPlan(plan: Plan, onChange: (plan: Plan) => void, today?: number, isDone: (slot: Slot) => boolean = () => false): HTMLElement {
   const list = h('ul', { className: 'card week-plan' })
-  const move = (slot: Slot, day: number) => { if (day !== slot.day) onChange(moveSlot(plan, slot, day)) }
+  const move = (slot: Slot, day: number) => { if (day !== slot.day) { hideToast(); onChange(moveSlot(plan, slot, day)) } }
+  const remove = (slot: Slot) => {
+    onChange(removeSlot(plan, slot))
+    showToast(`${nameOf(plan, slot.key)} gelöscht`, 'Rückgängig', () => onChange(plan))
+  }
   const chip = (slot: Slot) => {
     const done = isDone(slot)
-    const element = h('button', { type: 'button', className: `with-icon session${done ? ' done' : ''}`, 'aria-label': `${nameOf(plan, slot.key)}, ${weekdayName(slot.day, 'long')}${done ? ', erledigt' : ''}, verschieben`, onclick: () => openMoveSheet(plan, slot, (day) => move(slot, day)) },
+    const element = h('button', { type: 'button', className: `with-icon session${done ? ' done' : ''}`, 'aria-label': `${nameOf(plan, slot.key)}, ${weekdayName(slot.day, 'long')}${done ? ', erledigt' : ''}, ändern`, onclick: () => openMoveSheet(plan, slot, (day) => move(slot, day), () => remove(slot)) },
       done ? icon('check') : sportIcon(slot.key), nameOf(plan, slot.key), icon('grip'))
     holdToDrag(element, () => [...list.children] as HTMLElement[], (row) => canMove(plan, slot, DAYS[row]!), (row) => move(slot, DAYS[row]!))
     return element
@@ -71,10 +80,11 @@ function weekPlan(plan: Plan, onChange: (plan: Plan) => void, today?: number, is
   return list
 }
 
-function openMoveSheet(plan: Plan, slot: Slot, onDay: (day: number) => void): void {
-  openSheet(`${nameOf(plan, slot.key)} verschieben`, h('div', { className: 'day-toggles' }, ...DAYS.map((day) =>
+function openMoveSheet(plan: Plan, slot: Slot, onDay: (day: number) => void, onRemove: () => void): void {
+  openSheet(`${nameOf(plan, slot.key)}, ${weekdayName(slot.day, 'long')}`, h('div', { className: 'day-toggles' }, ...DAYS.map((day) =>
     h('button', { type: 'button', disabled: !canMove(plan, slot, day), 'aria-pressed': String(day === slot.day), 'aria-label': weekdayName(day, 'long'),
-      onclick: () => closeSheet(() => onDay(day)) }, weekdayName(day)))))
+      onclick: () => closeSheet(() => onDay(day)) }, weekdayName(day)))),
+  iconButton('trash', 'Löschen', () => closeSheet(onRemove), 'quiet'))
 }
 
 /** Answers on the way to the preview, so going back from there does not lose them. */
@@ -85,6 +95,7 @@ async function setupView(main = false): Promise<View> {
   const [old, recent] = await Promise.all([getPlan(), recentSports(8)])
   const target = old ? depth() - 1 : depth()
   const today = toDay()
+  hideToast()
   const resumed = draft
   draft = null
   const before = resumed?.input ?? old
@@ -165,14 +176,14 @@ const previewView = (shown: { plan: Plan }, target: number): View => {
   const { plan } = shown
   const change = (next: Plan) => {
     shown.plan = next
-    if (draft) draft = { ...draft, input: { ...draft.input, days: next.days }, moved: next }
+    if (draft) draft = { ...draft, input: { ...draft.input, days: next.days, sports: next.sports }, moved: next }
     refresh()
   }
   return { element: h('main', {}, header('Dein Plan', back),
     weekHead(), weekPlan(plan, change),
     ...(plan.sports.some((sport) => sport.key === STRENGTH) ? plan.routines : []).map((routine) => h('section', { className: 'card' }, h('h2', {}, routine.name),
       h('ul', { className: 'exercise-list' }, ...routine.items.map((item) => h('li', {}, bodyIcon(item.group), h('span', {}, item.name), h('small', {}, schemeText(item))))))),
-    h('div', { className: 'dock' }, button('Übernehmen', () => void db.plans.put(plan).then(() => { draft = null; backTo(target) }), 'primary'))) }
+    h('div', { className: 'dock' }, h('button', { type: 'button', className: 'primary', disabled: plan.slots.length === 0, onclick: () => { hideToast(); void db.plans.put(plan).then(() => { draft = null; backTo(target) }) } }, 'Übernehmen'))) }
 }
 
 const saveRoutine = async (id: string, change: (routine: Routine) => Routine) => {

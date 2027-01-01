@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { addDays } from '../src/core/dates'
-import { ALL_EQUIPMENT, addActive, bestSet, buildPlan, canDo, distribute, EXERCISES, GROUPS, moveSlot, newItem, nextRoutine, nextSession, suggest, weekSessions, type Equipment, type Plan, type PlanInput, type WorkoutSet } from '../src/core/training'
+import { ALL_EQUIPMENT, addActive, bestSet, buildPlan, canDo, distribute, EXERCISES, GROUPS, moveSlot, removeSlot, newItem, nextRoutine, nextSession, suggest, weekSessions, type Equipment, type Plan, type PlanInput, type WorkoutSet } from '../src/core/training'
 import { createBackup, parseBackup, restoreBackup } from '../src/data/backup'
 import { db } from '../src/data/db'
 import { loadDays } from '../src/data/days'
@@ -124,6 +124,21 @@ describe('changing a plan', () => {
     const off = buildPlan({ ...before, sports: [sport('run', 1)] }, before)
     expect(off.routines).toEqual(before.routines)
     expect(off.slots.map((slot) => slot.key)).toEqual(['run'])
+  })
+
+  it('deletes one session and keeps the rest', () => {
+    const before = edited()
+    const strength = before.slots.filter((slot) => slot.key === 'strength')
+    const one = removeSlot(before, strength[0]!)
+    expect(one.slots).toEqual(before.slots.filter((slot) => slot !== strength[0]))
+    expect(one.sports.find((item) => item.key === 'strength')!.perWeek).toBe(1)
+    // The deleted session does not come back when the plan is built again.
+    expect(buildPlan(one, one).slots).toEqual(one.slots)
+    const none = removeSlot(one, strength[1]!)
+    expect(none.sports.map((item) => item.key)).toEqual(['run'])
+    expect(none.routines).toEqual(before.routines)
+    const empty = removeSlot(none, none.slots[0]!)
+    expect([empty.slots, empty.sports, weekSessions(empty, [], MONDAY), nextSession(empty, [], MONDAY)]).toEqual([[], [], [], null])
   })
 
   it('changes sets with the goal unless they were set by hand', () => {
