@@ -9,17 +9,17 @@ import { back, refresh, type View } from './router'
 export const FAILURES: Record<EstimateFailure, string> = {
   offline: 'Keine Verbindung. Für die Auswertung braucht die App Internet.',
   timeout: 'Google hat nicht rechtzeitig geantwortet.',
-  key: 'Google lehnt den Schlüssel ab. Prüfe unter „Mehr“, „Essen per Foto“, ob er vollständig ist.',
+  key: 'Google lehnt den Schlüssel ab. Prüfe unter „Mehr“, „Essen per Foto und Text“, ob er vollständig ist.',
   region: 'Google bietet den Gratis-Tarif für diesen Schlüssel oder dieses Land nicht an.',
   limit: 'Das Gratis-Kontingent ist gerade aufgebraucht. Versuche es in einer Minute wieder. Hilft das nicht, geht es am nächsten Tag weiter.',
   unreachable: 'Google ist nicht erreichbar. Vielleicht blockiert ein Werbeblocker oder das WLAN die Verbindung.',
   busy: 'Der Dienst von Google ist gerade überlastet. Versuche es in ein paar Minuten wieder.',
-  nothing: 'Auf dem Foto wurde kein Essen erkannt.',
+  nothing: 'Es wurde kein Essen erkannt.',
   answer: 'Google hat keine brauchbare Antwort geschickt.',
   cancelled: 'Abgebrochen.',
 }
 
-/** Setup of the person's own Google key for meal photos. */
+/** Setup of the person's own Google key for meal estimates. */
 export function keyView(onSaved: () => void = refresh): View {
   const saved = getKey()
   const learned = h('div')
@@ -47,8 +47,8 @@ export function keyView(onSaved: () => void = refresh): View {
     onSaved()
   }
   return {
-    element: h('main', {}, header('Essen per Foto', back),
-      h('p', {}, 'Google schätzt dein Essen aus einem Foto. Einmalig einrichten, kostenlos, ab 18.'),
+    element: h('main', {}, header('Essen per Foto und Text', back),
+      h('p', {}, 'Google schätzt dein Essen aus einem Foto oder deiner Beschreibung. Einmalig einrichten, kostenlos, ab 18.'),
       saved && h('p', { className: 'notice' }, 'Ein Schlüssel ist gespeichert.'), learned,
       h('ol', {},
         h('li', {}, h('a', { href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noreferrer' }, 'Google AI Studio öffnen'), ' und mit deinem Google-Konto anmelden.'),
@@ -58,7 +58,7 @@ export function keyView(onSaved: () => void = refresh): View {
         h('div', { className: 'text-field' }, h('label', { htmlFor: 'key' }, 'Schlüssel'), input), status, save),
       h('ul', { className: 'muted' },
         h('li', {}, 'Der Schlüssel bleibt auf diesem Handy.'),
-        h('li', {}, 'An Google gehen nur das Foto, ohne Ortsangabe, und deine letzten Korrekturen.'),
+        h('li', {}, 'An Google gehen nur das Foto, ohne Ortsangabe, oder dein Text und deine letzten Korrekturen.'),
         h('li', {}, 'Es gelten die ', h('a', { href: 'https://ai.google.dev/gemini-api/terms', target: '_blank', rel: 'noreferrer' }, 'Bedingungen von Google'), '.')),
       saved && confirmButton('Schlüssel entfernen', 'Wirklich entfernen?', () => { removeKey(); refresh() })),
   }

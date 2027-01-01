@@ -26,6 +26,7 @@ In the repository settings, set Pages > Source to "GitHub Actions" once.
 - `src/ocr`: image clean-up, Tesseract, table row reconstruction, label parser
 - `src/core/recipeImport.ts`, `ingredients.ts`: recipes copied from the recipe app as JSON (format in `parseRecipe`), and the hand-made list of ingredient names
 - `src/ui`: views, no framework; `icons.ts` has all drawings, `motion.ts` the animations, `router.ts` views and bottom sheets
+- `src/core/synonyms.ts`: Austrian and everyday food names and what the food table calls them
 - `src/core/drinks.ts`: which drinks among the entries count as water
 - `src/core/caffeine.ts`: estimated caffeine of drinks among the entries, by name (serving sizes from EFSA), and the daily limit
 - `src/core/sports.ts`: energy of sports from distance, duration, climb, effort and weight, always without resting energy
@@ -40,7 +41,7 @@ Raise `BACKUP_FORMAT` when a backup file can no longer be read by older versions
 Product data: [Open Food Facts](https://world.openfoodfacts.org), ODbL, no warranty.
 The API v2 is marked as deprecated but still supported; field names are only used in `mapProduct`.
 Browsers cannot set `User-Agent`, so the app identifies itself with `X-User-Agent`.
-Meal photos: `src/data/gemini.ts` asks the Gemini API with the person's own key, which is typed in the app and kept in
+Meal photos and descriptions: `src/data/gemini.ts` asks the Gemini API with the person's own key, which is typed in the app and kept in
 localStorage. The latest corrections of estimates go along as a hint (`src/data/corrections.ts`). Never put a key into this repository. Google's terms require
 the paid tier when an app is made available to users in the EEA, Switzerland or the UK: read them before offering this to others.
 Basic foods (`public/bls.json`, made by `scripts/build-bls.py`): Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS) 4.0,

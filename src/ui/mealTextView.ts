@@ -1,0 +1,41 @@
+import { getKey } from '../data/gemini'
+import { h, iconButton } from './dom'
+import { estimateView, estimator, type DiaryTarget } from './estimateView'
+import { keyView } from './keyView'
+import { header } from './labels'
+import { back, open, replace, type View } from './router'
+
+const MAX_LENGTH = 500
+
+/** The words stay when the person comes back from the estimate to change them. */
+export interface MealText { text: string; /** Estimate at once, without another tap. */ start?: boolean }
+
+/** Has a meal estimated from a description such as "halbe Semmel mit Butter und Marmelade". */
+export function mealTextView(target: DiaryTarget, draft: MealText = { text: '' }): View {
+  const key = getKey()
+  if (!key) return keyView(() => replace(() => mealTextView(target, draft)))
+  const text = h('textarea', {
+    className: 'meal-text', rows: 3, maxLength: MAX_LENGTH, value: draft.text, placeholder: 'halbe Semmel mit Butter und Marmelade', 'aria-label': 'Was hast du gegessen?', enterKeyHint: 'go', 'data-focus': draft.text === '',
+    oninput: () => { draft.text = text.value; update() },
+    onkeydown: (event: KeyboardEvent) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); estimate() } },
+  })
+  const stage = h('div', { className: 'photo-stage text-stage' }, text)
+  const { status, cancel, retry, run, stop } = estimator(key, '', stage, (items, dish) => open(() => estimateView(h('p', { className: 'meal-words' }, `„${draft.text.trim()}“`), items, dish, target)))
+  const go = iconButton('check', 'Schätzen', () => estimate(), 'primary')
+  // Another text needs another estimate, so the old one and its failure no longer count.
+  const update = () => { stop(); go.hidden = false; go.disabled = draft.text.trim().length < 2 }
+  const estimate = () => {
+    if (go.disabled) return
+    text.blur()
+    // Cancelling and trying again have their own buttons.
+    go.hidden = true
+    void run({ text: draft.text.trim() })
+  }
+  update()
+  if (draft.start) { draft.start = false; estimate() }
+  return {
+    element: h('main', {}, header('Essen beschreiben', back), stage, status, cancel, retry,
+      h('div', { className: 'stack' }, go), h('p', { className: 'muted' }, 'Text und Korrekturen gehen an Google.')),
+    leave: () => stop(),
+  }
+}

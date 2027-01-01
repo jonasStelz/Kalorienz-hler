@@ -7,6 +7,7 @@ import { openCode, openFood, openNewFood, openScanner } from './flow'
 import { icon } from './icons'
 import { formatAmount, formatNutrient, header, MEAL_LABELS, perLabel } from './labels'
 import { mealPhotoView } from './mealPhotoView'
+import { mealTextView } from './mealTextView'
 import { back, onNewDay, open, refresh, type View } from './router'
 import type { Target } from './target'
 import { showToast } from './toast'
@@ -46,6 +47,11 @@ export async function addView(target: Target): Promise<View> {
   }
   if (!withRecipes && shelf === 'recipes') shelf = 'recent'
   const choose = (food: Food) => openFood(food.key, target)
+  const describe = (text: string) => {
+    if (target.kind !== 'diary') return
+    const draft = { text, start: text !== '' }
+    open(() => mealTextView(target, draft))
+  }
   const results = h('div', { 'aria-live': 'polite' })
   if (lastQuery.target !== target) lastQuery = { target, text: (target.kind === 'recipe' && target.query) || '' }
   const query = h('input', { id: 'query', type: 'search', autocomplete: 'off', placeholder: 'Suchen', 'aria-label': 'Lebensmittel suchen', enterKeyHint: 'search', value: lastQuery.text, oninput: () => schedule() })
@@ -91,7 +97,8 @@ export async function addView(target: Target): Promise<View> {
       ...(found.failed ? [h('p', { className: 'notice warn' }, 'Die eingebaute Lebensmittelliste ließ sich nicht laden. Öffne die App einmal mit Internet.')] : []),
       ...section('Eigene und gescannte', found.own), ...section('Grundlebensmittel', found.bls),
       ...(nothing ? [h('p', { className: 'empty-state' }, 'Nichts gefunden')] : []),
-      iconButton('plus', `„${text}“ anlegen`, () => openNewFood(text, target)))
+      h('div', { className: 'stack' }, target.kind === 'diary' && iconButton('speech', `„${text}“ schätzen`, () => describe(text)),
+        iconButton('plus', `„${text}“ anlegen`, () => openNewFood(text, target))))
   }
   if (lastQuery.text) void find()
   else showQuick()
@@ -105,6 +112,7 @@ export async function addView(target: Target): Promise<View> {
       h('div', { className: 'tile-row' },
         h('button', { type: 'button', className: 'tile strong', onclick: () => openScanner(target) }, h('span', {}, icon('barcode')), 'Strichcode'),
         target.kind === 'diary' && h('button', { type: 'button', className: 'tile strong', onclick: () => open(() => mealPhotoView(target)) }, h('span', {}, icon('camera')), 'Foto'),
+        target.kind === 'diary' && h('button', { type: 'button', className: 'tile strong', onclick: () => describe('') }, h('span', {}, icon('speech')), 'Text'),
         h('button', { type: 'button', className: 'tile strong', onclick: () => openNewFood('', target) }, h('span', {}, icon('pencil')), 'Neu')),
       results),
     leave: () => { clearTimeout(timer); run++; stopDayCheck() },

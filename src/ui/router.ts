@@ -58,7 +58,9 @@ async function render(keepScroll = false, direction: 'forward' | 'back' | 'swap'
     document.getElementById('app')!.replaceChildren(view.element)
     // Screen readers announce the new view.
     const title = keepScroll ? null : view.element.querySelector('h1')
-    if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }) }
+    const field = keepScroll ? null : view.element.querySelector<HTMLElement>('[data-focus]')
+    if (field) field.focus({ preventScroll: true })
+    else if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }) }
     window.scrollTo(0, scroll)
   }
   if (keepScroll || direction === 'none') show()

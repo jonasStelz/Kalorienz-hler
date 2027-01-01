@@ -1,0 +1,103 @@
+/**
+ * What people in Austria call a food and what the built-in table calls it. The best match comes first.
+ * Names with no counterpart in the table are left out: a wrong food would be worse than none.
+ */
+export const SYNONYMS: [names: string, table: string][] = [
+  // Everyday words
+  ['Nudel, Nudeln, Pasta, Spaghetti, Penne', 'Teigwaren'],
+  ['Ei, Eier', 'Hühnerei'],
+  ['Huhn, Hühnchen, Hühnerfleisch', 'Hähnchen'],
+  ['Nutella, Nussnougatcreme, Nougatcreme', 'Nuss-Nougat-Creme'],
+  // Bread and pastry
+  ['Semmel, Semmeln, Semmerl, Kaisersemmel, Kaisersemmeln, Handsemmel, Weckerl', 'Weizenbrötchen; Brötchen'],
+  ['Mohnweckerl, Mohnsemmel, Mohnstriezerl', 'Weizenbrötchen mit Mohn'],
+  ['Kornweckerl, Körnerweckerl, Kornspitz', 'Mehrkornbrötchen; Roggenbrötchen mit Ölsamen'],
+  ['Vollkornweckerl, Vollkornsemmel', 'Weizenvollkornbrötchen'],
+  ['Salzstangerl', 'Weizenbrötchen mit Kümmel und Salz'],
+  ['Laugenstangerl, Laugenweckerl, Brezel, Brezen, Breze', 'Laugengebäck mit Hagelsalz'],
+  ['Kipferl', 'Hörnchen; Croissant'],
+  ['Schwarzbrot, Hausbrot, Bauernbrot, Mischbrot', 'Roggenmischbrot'],
+  ['Toast, Toastbrot', 'Weizentoastbrot'],
+  ['Brösel', 'Semmelbrösel'],
+  ['Striezel, Germstriezel', 'Hefezopf'],
+  ['Faschingskrapfen, Marillenkrapfen', 'Krapfen gefüllt mit Konfitüre'],
+  ['Topfengolatsche, Topfenkolatsche, Topfentascherl', 'Quarktaschen'],
+  ['Kaiserschmarrn, Schmarrn', 'Kaiserschmarren'],
+  ['Palatschinke, Palatschinken', 'Pfannkuchen/Eierkuchen'],
+  ['Marmeladepalatschinken, Marmeladepalatschinke', 'Pfannkuchen gefüllt mit Konfitüre'],
+  ['Frittaten', 'Flädle/Frittaten'],
+  ['Frittatensuppe', 'Rinderkraftbrühe mit Flädle/Frittaten'],
+  ['Zuckerl', 'Bonbon'],
+  // Spreads and dairy
+  ['Marmelade', 'Konfitüre extra; Konfitüre'],
+  ['Powidl', 'Pflaumenmus'],
+  ['Topfen, Speisetopfen', 'Speisequark'],
+  ['Magertopfen', 'Speisequark Magerstufe'],
+  ['Schlagobers, Schlagrahm, Schlag', 'Schlagsahne'],
+  ['Obers', 'Schlagsahne; Sahne'],
+  ['Eierspeis, Eierspeise', 'Rührei gebraten; Rührei'],
+  ['Eidotter, Dotter', 'Eigelb'],
+  ['Eiweiß', 'Eiklar'],
+  // Vegetables and fruit
+  ['Erdapfel, Erdäpfel', 'Kartoffel'],
+  ['Petersilerdäpfel, Salzerdäpfel', 'Salzkartoffeln'],
+  ['Paradeiser', 'Tomate'],
+  ['Karfiol', 'Blumenkohl'],
+  ['Fisolen, Fisole', 'Bohne grün; Grüne Bohnen'],
+  ['Kohlsprossen, Sprossenkohl', 'Rosenkohl'],
+  ['Kukuruz', 'Zuckermais'],
+  ['Kren', 'Meerrettich'],
+  ['Melanzani', 'Aubergine'],
+  ['Vogerlsalat', 'Feldsalat'],
+  ['Häuptelsalat, Grüner Salat', 'Kopfsalat'],
+  ['Eierschwammerl', 'Pfifferling'],
+  ['Schwammerl', 'Mischpilze; Champignon'],
+  ['Rotkraut, Blaukraut', 'Rotkohl'],
+  ['Weißkraut', 'Weißkohl'],
+  ['Ronen, Rote Rüben', 'Rote Rübe'],
+  ['Zeller', 'Knollensellerie'],
+  ['Pfefferoni', 'Pfefferschote'],
+  ['Essiggurkerl, Gurkerl, Essiggurke, Essiggurken', 'Gewürzgurke'],
+  ['Marille, Marillen', 'Aprikose'],
+  ['Zwetschke, Zwetschken', 'Zwetschge'],
+  ['Ribisel, Ribiseln', 'Johannisbeere'],
+  ['Weichsel, Weichseln', 'Sauerkirsche'],
+  ['Ringlotte, Ringlotten', 'Reneclaude'],
+  ['Maroni', 'Edelkastanie/Marone'],
+  // Meat and sausages
+  ['Faschiertes', 'Hackfleisch gemischt; Rind Hackfleisch; Schwein Hackfleisch'],
+  ['Faschierte Laibchen, Faschiertes Laibchen, Fleischlaberl, Fleischlaibchen, Laibchen', 'Frikadellen gebraten; Rind/Schwein Frikadelle'],
+  ['Faschierter Braten', 'Hackbraten'],
+  ['Hendl, Henderl, Brathendl, Grillhendl', 'Grillhähnchen; Brathähnchen; Hähnchen'],
+  ['Hühnerkeule, Hühnerhaxerl, Hühnerhaxe', 'Hähnchenkeule; Hähnchen Unterschenkel'],
+  ['Schweinsbraten, Schweinebraten', 'Schweinebraten'],
+  ['Stelze, Schweinsstelze', 'Schwein Hinterhaxe gegrillt; Schwein Hinterhaxe'],
+  ['Lungenbraten, Rindslungenbraten', 'Rind Filet'],
+  ['Schweinslungenbraten', 'Schwein Filet'],
+  ['Beiried', 'Rind Roastbeef'],
+  ['Geselchtes, Selchfleisch', 'Kasseler geräuchert'],
+  ['Leberkässemmel, Leberkäsesemmel', 'Brötchen mit Fleischkäse'],
+  ['Extrawurst', 'Fleischwurst'],
+  ['Frankfurter, Würstel, Wiener', 'Frankfurter Würstchen; Wiener Würstchen; Würstchen'],
+  ['Debreziner', 'Debreziner Würstchen'],
+  // Soups and drinks
+  ['Rindsuppe, Rindssuppe, Klare Suppe', 'Fleischbrühe Rind'],
+  ['Gspritzter, Weißer Spritzer, Spritzer', 'Weißwein-Schorle mit Mineralwasser; Weißwein-Schorle'],
+  ['Apfelsaft gespritzt, Gespritzter Apfelsaft, Obi gespritzt', 'Fruchtsaftschorle Apfel'],
+  ['Sturm', 'Federweißer'],
+  ['Kracherl', 'Limonade'],
+  ['Melange', 'Cappuccino Getränk'],
+  ['Verlängerter, Häferlkaffee', 'Kaffee Getränk'],
+  ['Staubzucker', 'Puderzucker'],
+  ['Germ', 'Backhefe'],
+]
+
+/** Alone, these mean something else in the table: its "Marmelade" is only made of citrus fruit. */
+export const MISLEADING = ['Marmelade', 'Frankfurter', 'Toast']
+
+/** Parts of longer words, so that "Erdäpfelpüree" finds "Kartoffelpüree". Longer parts first. */
+export const PARTS: [from: string, to: string][] = [
+  ['Eierschwammerl', 'Pfifferling'], ['Schwammerl', 'Pilz'], ['Erdäpfel', 'Kartoffel'], ['Marillen', 'Aprikosen'], ['Zwetschken', 'Zwetschgen'], ['Topfen', 'Quark'],
+  ['Paradeiser', 'Tomaten'], ['Karfiol', 'Blumenkohl'], ['Schlagobers', 'Schlagsahne'], ['Obers', 'Sahne'], ['Ribisel', 'Johannisbeer'],
+  ['Schweins', 'Schweine'], ['Rinds', 'Rinder'], ['Palatschinken', 'Pfannkuchen'], ['Faschiertes', 'Hackfleisch'],
+]
