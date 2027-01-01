@@ -48,6 +48,8 @@ const LINES = {
   plan: 'M5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-12A1.5 1.5 0 0 1 5.5 5zM4 9.5h16M8 3v3.5M16 3v3.5M8.5 14.5l2.5 2.5 4.5-4.5',
   dumbbell: SPORT_LINES['strength']!,
   grip: 'M9 6v.1M15 6v.1M9 12v.1M15 12v.1M9 18v.1M15 18v.1',
+  friends: 'M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM3 19.5c0-3.3 2.5-5.5 6-5.5s6 2.2 6 5.5M15.5 5a3.5 3.5 0 0 1 0 6.3M17.5 14.4c2.1.7 3.5 2.5 3.5 5.1',
+  send: 'M12 15V4M8 8l4-4 4 4M6 11.5v7A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5v-7',
   pencil: 'M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM14 7l3 3',
 } as const
 export type IconName = keyof typeof LINES

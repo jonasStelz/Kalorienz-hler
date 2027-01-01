@@ -13,6 +13,7 @@ import { goalsView } from './goalsView'
 import { icon, type IconName } from './icons'
 import { header, MACROS } from './labels'
 import { keyView } from './keyView'
+import { friendsRow } from './friendsView'
 import { recipesView } from './recipeView'
 import { statsView } from './statsView'
 import { back, open, type View, type ViewFactory } from './router'
@@ -58,7 +59,7 @@ const sourcesView = (): View => ({
 })
 
 export async function moreView(): Promise<View> {
-  const [last, goals] = await Promise.all([getSetting<number | null>('lastBackup', null), getGoals()])
+  const [last, goals, friends] = await Promise.all([getSetting<number | null>('lastBackup', null), getGoals(), friendsRow()])
   const old = last !== null && Date.now() - last > 30 * 86_400_000
   const row = (name: IconName, title: string, view: ViewFactory, warning = '') => h('li', {},
     h('button', { type: 'button', onclick: () => open(view) }, h('span', { className: 'menu-icon' }, icon(name)), h('span', { className: 'grow' }, title, warning && h('small', { className: 'warn-text' }, warning)), icon('next')))
@@ -67,7 +68,7 @@ export async function moreView(): Promise<View> {
   return { element: h('main', {}, header('Mehr'),
     h('button', { type: 'button', className: 'card goal-card', onclick: () => open(goalsView) }, h('span', { className: 'grow' }, 'Mein Tagesziel',
       h('strong', {}, goals.kcal === null ? 'Festlegen' : `${formatNumber(goals.kcal, 0)} kcal`), h('small', {}, macros || 'Energie, Makros und Wasser')), icon('next')),
-    h('ul', { className: 'products card menu' }, row('forecast', 'Prognose', forecastView), row('chart', 'Auswertung', statsView)),
+    h('ul', { className: 'products card menu' }, row('forecast', 'Prognose', forecastView), row('chart', 'Auswertung', statsView), ...(friends ? [row('friends', 'Freunde', friends)] : [])),
     ...group('Essen',
       row('pot', 'Rezepte', recipesView),
       row('apple', 'Meine Lebensmittel', foodsView),

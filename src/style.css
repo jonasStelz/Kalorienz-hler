@@ -644,3 +644,26 @@ button.session { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 .compare td { font-weight: 600; }
 .compare .chosen { background: var(--soft); }
 .compare .chosen th { border-radius: 10px 0 0 10px; } .compare .chosen td:last-child { border-radius: 0 10px 10px 0; }
+
+/* Friends */
+.people li > button:first-child, .person { display: flex; flex: 1; align-items: center; justify-content: flex-start; gap: 12px; min-height: 64px; padding: 9px 0; }
+.card-head + .people { margin-top: 8px; border-top: 1px solid var(--line); }
+.people strong { display: block; overflow-wrap: anywhere; }
+.avatar { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: var(--soft); color: var(--accent); font-size: 1.1rem; font-weight: 700; }
+.avatar.own { background: var(--strong); color: var(--on-strong); }
+.week-result { flex: none; text-align: right; }
+.goal-dots { display: flex; justify-content: flex-end; gap: 4px; margin-bottom: 4px; }
+.goal-dots i { width: 11px; height: 11px; border: 2px solid var(--line); border-radius: 50%; }
+.goal-dots .missed { border-color: var(--muted); }
+.goal-dots .met { border-color: var(--chart); background: var(--chart); }
+.share-chips button { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); color: var(--muted); font-weight: 500; box-shadow: var(--shadow); }
+.share-chips .icon { width: 18px; height: 18px; opacity: .2; }
+.share-chips [aria-pressed=true] { background: var(--strong); color: var(--on-strong); font-weight: 700; }
+.share-chips [aria-pressed=true] .icon { opacity: 1; }
+.friend-facts { padding: 10px; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+.friend-facts > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 6px; padding: 10px; border-radius: 16px; background: var(--soft); }
+.updated { text-align: center; }
+.big-icon { display: inline-grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--soft); color: var(--accent); }
+.big-icon .icon { width: 42px; height: 42px; }
+.invite .code { padding: 16px; border-radius: 16px; background: var(--ground); font: 600 1rem ui-monospace, monospace; text-align: center; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.invite .with-icon { width: 100%; }

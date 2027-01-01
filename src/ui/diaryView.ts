@@ -16,6 +16,7 @@ import { coffeeTiles } from './coffee'
 import { button, formatNumber, h, iconButton } from './dom'
 import { entryView } from './entryView'
 import { getPlan } from './fastingView'
+import { friendsCard } from './friendsView'
 import { goalsView } from './goalsView'
 import { icon, mealPicture, ring } from './icons'
 import { formatAmount, formatNutrient, formatTotal, MACROS, MEAL_LABELS, totalsTable } from './labels'
@@ -79,6 +80,7 @@ export async function diaryView(): Promise<View> {
   })
 
   const training = day === today && (await trainingCard(today))
+  const friends = day === today && (await friendsCard())
   const { totals } = data
   const goal = energyGoal(goals, data)
   const rest = goal === null ? null : goal - totals.kcal.value
@@ -197,7 +199,7 @@ export async function diaryView(): Promise<View> {
   // A new day starts with today, whatever was chosen before.
   const stopDayCheck = onNewDay(() => { chosen = null; refresh() })
   return {
-    element: h('main', {}, top, strip, summary, training, status, macros, fasting, h('h2', { className: 'group' }, 'Mahlzeiten'), ...meals, h('h2', { className: 'group' }, 'Wasser und Körper'), water, caffeine, body, activities),
+    element: h('main', {}, top, strip, summary, training, status, friends, macros, fasting, h('h2', { className: 'group' }, 'Mahlzeiten'), ...meals, h('h2', { className: 'group' }, 'Wasser und Körper'), water, caffeine, body, activities),
     leave: () => { stopDayCheck(); clearInterval(timer) },
   }
 }

@@ -6,6 +6,7 @@ import type { Fast } from '../core/fasting'
 import { impliedSaturated, type Basis, type Extras, type Nutrients } from '../core/nutrition'
 import type { Ingredient, Unit } from '../core/totals'
 import type { Exercise, Plan, WorkoutItem } from '../core/training'
+import type { Friend } from './friends'
 
 export type Source = 'off' | 'label' | 'manual'
 
@@ -95,6 +96,8 @@ export const db = new Dexie('krume') as Dexie & {
   /** Own exercises. The built-in ones are in src/core/training.ts. */
   exercises: EntityTable<Exercise, 'id'>
   workouts: EntityTable<Workout, 'id'>
+  /** Connections to friends. Never exported. */
+  friends: EntityTable<Friend, 'id'>
   log: EntityTable<LogEntry, 'id'>
 }
 
@@ -126,6 +129,9 @@ db.version(5).upgrade(async (transaction) => {
   await transaction.table('entries').toCollection().modify((row) => addSaturated('entries', row))
   await transaction.table('recipes').toCollection().modify((row) => addSaturated('recipes', row))
 })
+
+// Friends. Nothing that was there before changes.
+db.version(6).stores({ friends: 'id' })
 
 /** Adds saturated fat to a row from before it was stored: unknown, or 0 without any fat. Also for backups, so the row may be damaged. */
 export function addSaturated(table: string, row: any): void {

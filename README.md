@@ -32,6 +32,7 @@ In the repository settings, set Pages > Source to "GitHub Actions" once.
 - `src/core/forecast.ts`: weight forecast for a daily deficit at constant food, slowing down as the body gets lighter (Hall et al., Lancet 2011)
 - `src/core/sports.ts`: energy of sports from distance, duration, climb, effort and weight, always without resting energy. `namedEffort` finds values for own sports by their name
 - `src/core/training.ts`: training plan: exercises with the equipment they need, spreading sports over the week, rebuilding without losing manual changes, progression. `src/data/training.ts` stores workouts; each has exactly one activity with the same id
+- `src/core/share.ts`, `sealed.ts`, `src/data/friends.ts`: values shared with friends. Each pair has one secret, passed on as the invite code; states are sealed with it before they leave the device. `mailbox` is where they are kept, null as long as there is no such place
 - `src/theme.css`: all colours
 
 The IndexedDB schema is versioned in `src/data/db.ts`. Published versions are never changed, only followed by an upgrade.
