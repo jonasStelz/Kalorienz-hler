@@ -27,6 +27,7 @@ In the repository settings, set Pages > Source to "GitHub Actions" once.
 - `src/core/recipeImport.ts`, `ingredients.ts`: recipes copied from the recipe app as JSON (format in `parseRecipe`), and the hand-made list of ingredient names
 - `src/ui`: views, no framework; `icons.ts` has all drawings, `motion.ts` the animations, `router.ts` views and bottom sheets
 - `src/core/drinks.ts`: which drinks among the entries count as water
+- `src/core/caffeine.ts`: estimated caffeine of drinks among the entries, by name (serving sizes from EFSA), and the daily limit
 - `src/core/sports.ts`: energy of sports from distance, duration, climb, effort and weight, always without resting energy
 - `src/core/training.ts`: training plan: exercises with the equipment they need, spreading sports over the week, rebuilding without losing manual changes, progression. `src/data/training.ts` stores workouts; each has exactly one activity with the same id
 - `src/theme.css`: all colours

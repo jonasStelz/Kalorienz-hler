@@ -2,6 +2,7 @@ import { dayTitle, type Day } from '../core/dates'
 import { db, MEALS, newId, type Meal } from '../data/db'
 import { activityView } from './activityView'
 import { addView } from './addView'
+import { coffeeTiles } from './coffee'
 import { choice, formatNumber, h, iconButton, numberInput, readNumber, toInput } from './dom'
 import { openScanner } from './flow'
 import { icon, type IconName } from './icons'
@@ -25,6 +26,7 @@ export function openAddSheet(day: Day): void {
       tile('camera', 'Foto', () => { const next = target(); open(() => mealPhotoView(next)) }, 'strong')),
     h('div', { className: 'tile-row' },
       tile('drop', 'Wasser', () => openWaterSheet(day), 'water'),
+      tile('coffee', 'Kaffee', () => openSheet('Kaffee', coffeeTiles(day, () => meal, () => closeSheet(refresh))), 'coffee'),
       tile('scale', 'Gewicht', () => void openWeightSheet(day)),
       tile('flame', 'Sport', () => open(() => activityView(day)))))
 }

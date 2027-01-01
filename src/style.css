@@ -188,9 +188,13 @@ form > .primary { width: 100%; margin-top: 12px; }
 .tile.strong .icon { width: 28px; height: 28px; color: var(--mint); }
 .tile.water { background: var(--water-soft); }
 .tile.water .icon { color: var(--water); }
+.tile.coffee { background: var(--coffee-soft); }
+.tile.coffee .icon { color: var(--coffee); }
+.tile.coffee small { margin-top: -4px; color: var(--muted); font-weight: 400; }
 
-.counts-as-water { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0; font-size: .9rem; color: var(--muted); }
-.counts-as-water .icon { width: 18px; height: 18px; color: var(--water); }
+.counts-as-water, .caffeine-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0; font-size: .9rem; color: var(--muted); }
+.counts-as-water .icon, .caffeine-note .icon { width: 18px; height: 18px; color: var(--water); }
+.caffeine-note .icon { color: var(--coffee); }
 .water .counts-as-water { justify-content: flex-start; }
 
 /* Diary */
@@ -278,8 +282,13 @@ form > .primary { width: 100%; margin-top: 12px; }
 .meal-badge.activity { background: var(--soft); color: var(--accent); }
 .meal-picture { width: 38px; height: 38px; }
 .meal .products { margin-top: 10px; border-top: 1px solid var(--line); }
-.water .card-head p { margin: 0; color: var(--muted); }
-.water .card-head strong { font-size: 1.15rem; color: var(--ink); }
+.water .card-head p, .caffeine .card-head p { margin: 0; color: var(--muted); }
+.water .card-head strong, .caffeine .card-head strong { font-size: 1.15rem; color: var(--ink); }
+.caffeine { --c: var(--coffee); }
+.caffeine.over { --c: var(--error); }
+.caffeine.over .card-head strong { color: var(--error); }
+.caffeine .track { margin: 14px 0; }
+.caffeine .tile-row { margin-bottom: 0; }
 .glasses { display: flex; gap: 6px; margin: 14px 0; }
 .glasses span { flex: 1; max-width: 34px; height: 40px; clip-path: polygon(0 0, 100% 0, 84% 100%, 16% 100%); background: linear-gradient(var(--water), var(--water)) no-repeat bottom / 100% 0 var(--water-soft); }
 .glasses .full { background-size: 100% 84%; }

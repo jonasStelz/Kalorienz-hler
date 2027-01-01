@@ -1,5 +1,5 @@
 import { periodRange, periodTitle, shiftPeriod, toDay, type Day, type Period } from '../core/dates'
-import { goalFor, mean, MEASURES, series, type Measure } from '../core/stats'
+import { goalFor, isLimit, mean, MEASURES, series, type Measure } from '../core/stats'
 import { groupDishes } from '../core/dish'
 import { drinkUnit } from '../core/drinks'
 import { emptyDay, getGoals, loadDays } from '../data/days'
@@ -45,6 +45,7 @@ export async function statsView(): Promise<View> {
     const data = days.get(day) ?? emptyDay()
     const facts: [string, string][] = [
       ['Wasser', data.waterMl > 0 ? `${formatNumber(data.waterMl, 0)} ml` : ''],
+      ['Koffein', data.caffeineMg > 0 ? `ca. ${formatNumber(data.caffeineMg, 0)} mg` : ''],
       ['Gewicht', data.weight ? `${formatNumber(data.weight.kg, 1)} kg` : ''],
       ['Schritte', data.steps ? formatNumber(data.steps.count, 0) : ''],
       ['Sport', data.activities.map((item) => `${item.name}${item.kcal === null ? '' : ` ${formatNumber(item.kcal, 0)} kcal`}`).join(', ')],
@@ -89,9 +90,9 @@ export async function statsView(): Promise<View> {
         change === null
           ? h('div', {}, h('span', {}, 'Spanne'), h('strong', {}, exact.length === 0 ? 'unbekannt' : `${formatNumber(Math.min(...exact), digits)} bis ${format(Math.max(...exact))}`))
           : h('div', {}, h('span', {}, 'Veränderung'), h('strong', {}, `${change > 0 ? '+' : change < 0 ? '−' : ''}${format(Math.abs(change))}`))),
-      chart(points, { kind: measure === 'weight' ? 'line' : 'columns', goal, limit: measure === 'saturated', format, name: `${label}, ${periodTitle(period, day)}` }),
+      chart(points, { kind: measure === 'weight' ? 'line' : 'columns', goal, limit: isLimit(measure), format, name: `${label}, ${periodTitle(period, day)}` }),
       h('p', { className: 'muted' }, `${values.length} ${values.length === 1 ? 'Tag' : 'Tage'} mit Einträgen${partial ? ', hell: mindestens' : ''}`),
       h('details', {}, h('summary', {}, 'Als Tabelle'), h('table', { className: 'nutrients' }, h('tbody', {}, ...points.filter((point) => point.value !== null).map((point) =>
         h('tr', {}, h('th', { scope: 'row' }, point.title), h('td', {}, (point.partial ? 'mind. ' : '') + format(point.value!)))))),
-        goal !== null && h('p', { className: 'muted' }, `${measure === 'saturated' ? 'Grenze' : 'Ziel'}: ${format(goal)}`)))) }
+        goal !== null && h('p', { className: 'muted' }, `${isLimit(measure) ? 'Grenze' : 'Ziel'}: ${format(goal)}`)))) }
 }

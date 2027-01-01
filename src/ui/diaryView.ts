@@ -1,3 +1,4 @@
+import { CAFFEINE_LIMIT } from '../core/caffeine'
 import { addDays, dayHeading, dayTitle, fromDay, isDay, periodRange, toDay, type Day } from '../core/dates'
 import { drinkUnit } from '../core/drinks'
 import { groupDishes } from '../core/dish'
@@ -11,6 +12,7 @@ import { activityDetails, activityView } from './activityView'
 import { openStepsSheet, openWaterSheet, openWeightSheet } from './addSheet'
 import { addView } from './addView'
 import { dishView } from './dishView'
+import { coffeeTiles } from './coffee'
 import { button, formatNumber, h, iconButton } from './dom'
 import { entryView } from './entryView'
 import { getPlan } from './fastingView'
@@ -23,6 +25,7 @@ import { trainingCard } from './trainingCard'
 import { openStats } from './statsView'
 import { statusCard, statusStart } from './statusCard'
 import { tab } from './tabs'
+import { mealByTime } from './target'
 
 // null follows the calendar, so the diary shows the new day after midnight.
 let chosen: Day | null = null
@@ -172,6 +175,12 @@ export async function diaryView(): Promise<View> {
       ...[GLASS, 500].map((ml) => iconButton('plus', `${ml} ml`, () => void db.water.add({ id: newId(), date: day, ml, at: Date.now() }).then(refresh), 'grow')),
       h('button', { type: 'button', className: 'round', 'aria-label': 'Andere Menge', onclick: () => openWaterSheet(day) }, icon('keypad'))))
 
+  const caffeine = h('section', { className: `card caffeine${Math.round(data.caffeineMg) > CAFFEINE_LIMIT ? ' over' : ''}` },
+    h('button', { type: 'button', className: 'link card-head', onclick: () => openStats('caffeine', 'week', day) }, h('h2', {}, 'Koffein', icon('next')),
+      h('p', {}, data.caffeineMg > 0 && 'ca. ', h('strong', {}, formatNumber(data.caffeineMg, 0)), ` / ${CAFFEINE_LIMIT} mg`)),
+    bar('caffeine', data.caffeineMg / CAFFEINE_LIMIT),
+    coffeeTiles(day, mealByTime, refresh))
+
   const body = h('div', { className: 'pair' },
     h('button', { type: 'button', className: 'card measure', onclick: () => void openWeightSheet(day) }, h('span', {}, icon('scale'), 'Gewicht'),
       h('strong', { className: data.weight ? '' : 'empty' }, data.weight ? `${formatNumber(data.weight.kg, 1)} kg` : 'Eintragen'),
@@ -188,7 +197,7 @@ export async function diaryView(): Promise<View> {
   // A new day starts with today, whatever was chosen before.
   const stopDayCheck = onNewDay(() => { chosen = null; refresh() })
   return {
-    element: h('main', {}, top, strip, summary, training, status, macros, fasting, h('h2', { className: 'group' }, 'Mahlzeiten'), ...meals, h('h2', { className: 'group' }, 'Wasser und Körper'), water, body, activities),
+    element: h('main', {}, top, strip, summary, training, status, macros, fasting, h('h2', { className: 'group' }, 'Mahlzeiten'), ...meals, h('h2', { className: 'group' }, 'Wasser und Körper'), water, caffeine, body, activities),
     leave: () => { stopDayCheck(); clearInterval(timer) },
   }
 }
