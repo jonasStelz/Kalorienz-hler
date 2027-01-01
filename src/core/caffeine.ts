@@ -42,7 +42,7 @@ export const caffeineOf = (item: Drink & { amount: number }): number => (caffein
 
 /** The coffees that are one tap away, with their key in the food table. */
 export const COFFEES = [
-  { icon: 'coffee', name: 'Kaffee', key: 'bls:N410100', ml: 200 },
+  { icon: 'coffee', name: 'Kaffee', key: 'bls:N410100', ml: 125 },
   { icon: 'espresso', name: 'Espresso', key: 'bls:N411100', ml: 30 },
   { icon: 'cappuccino', name: 'Cappuccino', key: 'bls:N414000', ml: 150 },
 ] as const

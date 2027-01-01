@@ -214,7 +214,7 @@ describe('caffeine', () => {
     expect(CAFFEINE_LIMIT).toBe(400)
   })
   it('counts one espresso in coffee with much milk', () => {
-    expect(COFFEES.map((item) => mg(item.name, item.ml, 50))).toEqual([90, 40, 40])
+    expect(COFFEES.map((item) => mg(item.name, item.ml, 50))).toEqual([56, 40, 40])
     expect(mg('Latte macchiato (Getränk) mit Milch 3,5 % Fett', 200, 50)).toBe(40)
   })
   it('leaves out what has none and what is no drink', () => {
