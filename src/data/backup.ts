@@ -51,7 +51,7 @@ const profile = shape({
   fatPercent: amount, carbsPercent: amount, proteinPercent: amount,
 })
 const hours: Check = (value) => typeof value === 'number' && value > 0 && value <= 1000
-const SETTINGS: Record<string, Check> = { goals, profile, fasting: shape({ fastHours: hours, eatHours: hours }), lastBackup: time, ingredientChoices: (value) => isRow(value) && Object.values(value).every(shape({ key: id, per: orNull(amount) })) }
+const SETTINGS: Record<string, Check> = { goals, profile, forecast: shape({ deficit: orNull(amount), targetKg: orNull(amount) }), fasting: shape({ fastHours: hours, eatHours: hours }), lastBackup: time, ingredientChoices: (value) => isRow(value) && Object.values(value).every(shape({ key: id, per: orNull(amount) })) }
 
 const weekday: Check = (value) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 7
 const count: Check = (value) => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100_000

@@ -8,6 +8,7 @@ import { backupView } from './backupView'
 import { diagnosticsView } from './diagnosticsView'
 import { button, choice, formatNumber, h, iconButton } from './dom'
 import { openFood, openNewFood } from './flow'
+import { forecastView } from './forecastView'
 import { goalsView } from './goalsView'
 import { icon, type IconName } from './icons'
 import { header, MACROS } from './labels'
@@ -47,6 +48,8 @@ const sourcesView = (): View => ({
     h('p', {}, 'Verbrauch geschätzt nach dem ', link('Compendium of Physical Activities 2024', 'https://pacompendium.com'), ', Höhenmeter nach den Formeln des American College of Sports Medicine.'),
     h('p', { className: 'formula' }, '(MET − 1) × Gewicht in kg × Stunden'),
     h('p', { className: 'muted' }, 'Der Ruheumsatz ist abgezogen, er steckt schon im Tagesziel. Uhren zeigen deshalb oft mehr.'),
+    h('h2', {}, 'Prognose'),
+    h('p', {}, 'Abnahme nach ', link('Hall und andere, Lancet 2011', 'https://doi.org/10.1016/S0140-6736(11)60812-X'), ', vereinfacht: Je Kilogramm weniger Gewicht verbraucht der Körper etwa 24 kcal am Tag weniger.'),
     h('h2', {}, 'Fitnessplan'),
     h('p', {}, 'Grundregel nach dem ', link('American College of Sports Medicine (2026)', 'https://acsm.org/resistance-training-guidelines-update-2026/'), ': jede große Muskelgruppe mindestens zweimal pro Woche. Übungsauswahl, Wiederholungen und Steigerung sind Faustregeln dieser App und ersetzen keine Beratung.'),
     h('h2', {}, 'Software'),
@@ -64,7 +67,7 @@ export async function moreView(): Promise<View> {
   return { element: h('main', {}, header('Mehr'),
     h('button', { type: 'button', className: 'card goal-card', onclick: () => open(goalsView) }, h('span', { className: 'grow' }, 'Mein Tagesziel',
       h('strong', {}, goals.kcal === null ? 'Festlegen' : `${formatNumber(goals.kcal, 0)} kcal`), h('small', {}, macros || 'Energie, Makros und Wasser')), icon('next')),
-    h('ul', { className: 'products card menu' }, row('chart', 'Auswertung', statsView)),
+    h('ul', { className: 'products card menu' }, row('forecast', 'Prognose', forecastView), row('chart', 'Auswertung', statsView)),
     ...group('Essen',
       row('pot', 'Rezepte', recipesView),
       row('apple', 'Meine Lebensmittel', foodsView),

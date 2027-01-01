@@ -29,6 +29,7 @@ In the repository settings, set Pages > Source to "GitHub Actions" once.
 - `src/core/synonyms.ts`: Austrian and everyday food names and what the food table calls them
 - `src/core/drinks.ts`: which drinks among the entries count as water
 - `src/core/caffeine.ts`: estimated caffeine of drinks among the entries, by name (serving sizes from EFSA), and the daily limit
+- `src/core/forecast.ts`: weight forecast for a daily deficit at constant food, slowing down as the body gets lighter (Hall et al., Lancet 2011)
 - `src/core/sports.ts`: energy of sports from distance, duration, climb, effort and weight, always without resting energy. `namedEffort` finds values for own sports by their name
 - `src/core/training.ts`: training plan: exercises with the equipment they need, spreading sports over the week, rebuilding without losing manual changes, progression. `src/data/training.ts` stores workouts; each has exactly one activity with the same id
 - `src/theme.css`: all colours
