@@ -110,6 +110,7 @@ describe('data', () => {
     await changePrefs('own:x', { portions: [{ label: 'Stück', amount: 0.5 }] })
     await setSetting('profile', { sex: 'f', birthYear: 1990, heightCm: 170, weightKg: 60, pal: 1.4, weeklyKg: -0.5, fatPercent: 30, carbsPercent: 50, proteinPercent: 20 })
     await setSetting('fasting', { fastHours: 72, eatHours: 0.5 })
+    await setSetting('forecast', { deficit: 450, targetKg: null })
     await setSetting('lastBackup', Date.now())
     const before = await createBackup()
     expect(parseBackup(JSON.stringify(before)).data).toEqual(before.data)

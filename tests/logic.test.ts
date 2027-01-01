@@ -6,6 +6,7 @@ import { CAFFEINE_LIMIT, caffeineOf, COFFEES } from '../src/core/caffeine'
 import { drinkUnit, waterOf } from '../src/core/drinks'
 import { parseEstimates } from '../src/core/estimate'
 import { checkFast, fastingState, formatDuration, HOUR, type Fast } from '../src/core/fasting'
+import { daysToLose, lossAfter, lowestWeight, maxDeficit } from '../src/core/forecast'
 import { computeGoals, NO_GOALS, type Profile } from '../src/core/goals'
 import { findIssues, type Nutrients } from '../src/core/nutrition'
 import { search, spellings } from '../src/core/search'
@@ -83,6 +84,37 @@ describe('goals', () => {
     for (const birthYear of [NaN, 85]) expect(compute({ birthYear })).toEqual({ error: expect.stringContaining('Geburtsjahr') })
     expect(compute({ weightKg: 55, weeklyKg: -0.5 })).toHaveProperty('error')
     expect(compute({ fatPercent: 40 })).toHaveProperty('error')
+  })
+})
+
+describe('forecast', () => {
+  const body = { sex: 'm' as const, birthYear: 1996, heightCm: 180, weightKg: 80, pal: 1.6 }
+  it('starts with 1 kg per 7700 kcal and then slows down', () => {
+    expect(lossAfter(550, 7)).toBeCloseTo(0.5, 1)
+    expect(lossAfter(550, 365)).toBeLessThan(0.75 * (550 * 365) / 7700)
+    expect(lossAfter(500, 1e5)).toBeCloseTo(500 / 24)
+  })
+  it('matches a day by day calculation', () => {
+    let lost = 0
+    for (let day = 0; day < 365; day++) lost += (500 - 24 * lost) / 7700
+    expect(lossAfter(500, 365)).toBeCloseTo(lost, 1)
+  })
+  it('is close to the published example: 100 kg man, 1200 kcal less, 20 kg in 180 days', () => {
+    expect(Math.abs(lossAfter(1200, 180) - 20)).toBeLessThan(2)
+  })
+  it('finds the day a loss is reached, or none', () => {
+    const days = daysToLose(5, 500)!
+    expect(lossAfter(500, days)).toBeGreaterThanOrEqual(5)
+    expect(lossAfter(500, days - 1)).toBeLessThan(5)
+    expect(daysToLose(12, 250)).toBeNull()
+    expect(daysToLose(10.3, 250)).toBeNull()
+  })
+  it('limits the deficit by the least food, 1 kg per week and underweight', () => {
+    expect(maxDeficit(body, 2026)).toBe(1100)
+    // 10*60 + 6.25*165 - 5*30 - 161 = 1320.25; * 1.4 = 1848; 648 above 1200
+    expect(maxDeficit({ sex: 'f', birthYear: 1996, heightCm: 165, weightKg: 60, pal: 1.4 }, 2026)).toBe(600)
+    expect(maxDeficit({ ...body, weightKg: 59 }, 2026)).toBe(0)
+    expect(lowestWeight(180)).toBeCloseTo(59.94)
   })
 })
 

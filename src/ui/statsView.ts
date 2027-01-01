@@ -5,7 +5,8 @@ import { drinkUnit } from '../core/drinks'
 import { emptyDay, getGoals, loadDays } from '../data/days'
 import { db } from '../data/db'
 import { chart } from './chart'
-import { choice, formatNumber, h, onLayout } from './dom'
+import { choice, formatNumber, h, iconButton, onLayout } from './dom'
+import { forecastView } from './forecastView'
 import { icon } from './icons'
 import { formatAmount, header, MACROS, MEAL_LABELS, totalsTable } from './labels'
 import { NUTRIENT_LABELS } from '../core/nutrition'
@@ -94,5 +95,6 @@ export async function statsView(): Promise<View> {
       h('p', { className: 'muted' }, `${values.length} ${values.length === 1 ? 'Tag' : 'Tage'} mit Einträgen${partial ? ', hell: mindestens' : ''}`),
       h('details', {}, h('summary', {}, 'Als Tabelle'), h('table', { className: 'nutrients' }, h('tbody', {}, ...points.filter((point) => point.value !== null).map((point) =>
         h('tr', {}, h('th', { scope: 'row' }, point.title), h('td', {}, (point.partial ? 'mind. ' : '') + format(point.value!)))))),
-        goal !== null && h('p', { className: 'muted' }, `${isLimit(measure) ? 'Grenze' : 'Ziel'}: ${format(goal)}`)))) }
+        goal !== null && h('p', { className: 'muted' }, `${isLimit(measure) ? 'Grenze' : 'Ziel'}: ${format(goal)}`))),
+    measure === 'weight' && iconButton('forecast', 'Prognose', () => open(forecastView))) }
 }

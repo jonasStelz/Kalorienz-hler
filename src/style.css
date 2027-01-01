@@ -628,3 +628,18 @@ button.session { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 .week-plan .no-drop { border-radius: 16px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .session.lifted { opacity: .3; }
 .ghost { position: fixed; left: 0; top: 0; z-index: 10; margin: 0; pointer-events: none; scale: 1.06; white-space: nowrap; box-shadow: 0 12px 28px rgb(18 50 40 / .28); }
+
+/* Forecast */
+.forecast-hero .big { margin: 2px 0; font-size: 3rem; font-weight: 800; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.forecast-hero p { margin: 0; color: var(--on-hero-soft); }
+.forecast-hero p.big, .forecast-hero p strong { color: var(--on-hero); }
+.forecast-hero .reach { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 10px; border-radius: 16px; background: var(--hero-track); color: var(--on-hero); }
+.slider { display: block; width: 100%; height: 48px; margin: 4px 0; accent-color: var(--chart); touch-action: pan-y; }
+.slider-head strong { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.compare { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
+.compare th, .compare td { padding: 11px 4px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.compare thead th { border-top: 0; color: var(--muted); font-size: .8rem; font-weight: 500; vertical-align: bottom; }
+.compare th:first-child { text-align: left; }
+.compare td { font-weight: 600; }
+.compare .chosen { background: var(--soft); }
+.compare .chosen th { border-radius: 10px 0 0 10px; } .compare .chosen td:last-child { border-radius: 0 10px 10px 0; }

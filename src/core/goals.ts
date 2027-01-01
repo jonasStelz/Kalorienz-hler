@@ -48,23 +48,40 @@ export interface GoalResult {
   notes: string[]
 }
 
-/** Mifflin-St Jeor (1990), valid for adults. Returns a reason instead if it must not be used. */
+export type Body = Pick<Profile, 'sex' | 'birthYear' | 'heightCm' | 'weightKg' | 'pal'>
+
+/** Lowest body mass index the app supports as a target. Below it is underweight (WHO). */
+export const MIN_BMI = 18.5
+export const bmiOf = (weightKg: number, heightCm: number) => weightKg / (heightCm / 100) ** 2
+
+/** Why the formula must not be used for this body, or null. */
+export function bodyError({ birthYear, heightCm, weightKg, pal }: Body, year: number): string | null {
+  const age = year - birthYear
+  if (!(age >= 0 && age <= 110)) return 'Bitte das Geburtsjahr mit vier Ziffern eingeben, zum Beispiel 1990.'
+  if (age < 18) return 'Die Formel gilt nur für Erwachsene. Bitte setze die Ziele selbst, unter 18 Jahren am besten mit ärztlichem Rat.'
+  if (!(heightCm >= 120 && heightCm <= 230)) return 'Bitte eine Größe zwischen 120 und 230 cm eingeben.'
+  if (!(weightKg >= 30 && weightKg <= 350)) return 'Bitte ein Gewicht zwischen 30 und 350 kg eingeben.'
+  if (!(pal >= 1 && pal <= 2.6)) return 'Bitte eine Aktivität wählen.'
+  return null
+}
+
+/** Mifflin-St Jeor (1990), valid for adults: kcal per day at rest and in total. */
+export function energyNeed({ sex, birthYear, heightCm, weightKg, pal }: Body, year: number): { resting: number; total: number } {
+  const resting = 10 * weightKg + 6.25 * heightCm - 5 * (year - birthYear) + (sex === 'm' ? 5 : -161)
+  return { resting, total: resting * pal }
+}
+
+/** Daily goals from the body. Returns a reason instead if the formula must not be used. */
 export function computeGoals(profile: Profile, year: number, previous: Goals): GoalResult | { error: string } {
-  const { sex, heightCm, weightKg, pal, weeklyKg, fatPercent, carbsPercent, proteinPercent } = profile
-  const age = year - profile.birthYear
-  if (!(age >= 0 && age <= 110)) return { error: 'Bitte das Geburtsjahr mit vier Ziffern eingeben, zum Beispiel 1990.' }
-  if (age < 18) return { error: 'Die Formel gilt nur für Erwachsene. Bitte setze die Ziele selbst, unter 18 Jahren am besten mit ärztlichem Rat.' }
-  if (!(heightCm >= 120 && heightCm <= 230)) return { error: 'Bitte eine Größe zwischen 120 und 230 cm eingeben.' }
-  if (!(weightKg >= 30 && weightKg <= 350)) return { error: 'Bitte ein Gewicht zwischen 30 und 350 kg eingeben.' }
-  if (!(pal >= 1 && pal <= 2.6)) return { error: 'Bitte eine Aktivität wählen.' }
+  const { sex, heightCm, weightKg, weeklyKg, fatPercent, carbsPercent, proteinPercent } = profile
+  const error = bodyError(profile, year)
+  if (error) return { error }
   if (!(weeklyKg >= -1 && weeklyKg <= 1)) return { error: 'Bitte höchstens 1 kg pro Woche eingeben.' }
   if (Math.abs(fatPercent + carbsPercent + proteinPercent - 100) > 0.01 || Math.min(fatPercent, carbsPercent, proteinPercent) < 0)
     return { error: 'Die Anteile von Fett, Kohlenhydraten und Eiweiß müssen zusammen 100 % ergeben.' }
-  const bmi = weightKg / (heightCm / 100) ** 2
-  if (bmi < 18.5 && weeklyKg < 0) return { error: 'Dein Gewicht liegt schon im Untergewicht (BMI unter 18,5). Ein Ziel zum Abnehmen wird deshalb nicht berechnet.' }
+  if (bmiOf(weightKg, heightCm) < MIN_BMI && weeklyKg < 0) return { error: 'Dein Gewicht liegt schon im Untergewicht (BMI unter 18,5). Ein Ziel zum Abnehmen wird deshalb nicht berechnet.' }
 
-  const resting = 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'm' ? 5 : -161)
-  const total = resting * pal
+  const { resting, total } = energyNeed(profile, year)
   const wanted = total + (weeklyKg * KCAL_PER_KG) / 7
   const notes: string[] = []
   let kcal = wanted
