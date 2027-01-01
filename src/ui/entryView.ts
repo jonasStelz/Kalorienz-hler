@@ -2,19 +2,20 @@ import { caffeineOf } from '../core/caffeine'
 import { isDay } from '../core/dates'
 import { drinkUnit, isWater } from '../core/drinks'
 import { scale } from '../core/totals'
-import { correctionOf, guessOf } from '../data/corrections'
+import { correctionOf, fullAmount, guessOf } from '../data/corrections'
 import { db, MEALS } from '../data/db'
 import { button, choice, formatNumber, h, iconButton, numberInput, readNumber, toInput } from './dom'
 import { icon } from './icons'
 import { formatAmount, header, MEAL_LABELS, nutrientSummary, nutrientTable } from './labels'
 import { back, type View } from './router'
+import { shareButtons } from './shareButtons'
 import { showLearned } from './toast'
 
 /** Changes or removes one diary entry. Its nutrition values are the ones from when it was added. */
 export async function entryView(id: string): Promise<View> {
   const entry = await db.entries.get(id)
   if (!entry) return { element: h('main', {}, header('Eintrag gelöscht', back)) }
-  let { meal } = entry
+  let { meal, share = 1 } = entry
   const unit = drinkUnit(entry)
   const result = h('div', { 'aria-live': 'polite' })
   const caffeine = h('p', { className: 'caffeine-note' })
@@ -36,15 +37,22 @@ export async function entryView(id: string): Promise<View> {
     if (!value) return
     if (!isDay(date.value)) return date.focus()
     const guess = guessOf(entry)
-    await db.entries.update(id, { amount: value, meal, date: date.value, ...(entry.estimated && { guess }) })
+    const changed = { ...entry, amount: value, guess, share }
+    await db.entries.update(id, { amount: value, meal, date: date.value, ...(entry.estimated && { guess, share }) })
     back()
-    if (value !== entry.amount && correctionOf({ ...entry, amount: value, guess })) showLearned([id])
+    if (Math.abs(fullAmount(changed) - fullAmount(entry)) > 0.01 && correctionOf(changed)) showLearned([id])
   }, 'primary')
   const step = (direction: 1 | -1) => {
     const by = direction * (unit === 'portion' ? 0.5 : 10)
     amount.value = toInput(Math.min(maximum, Math.max(0, (readNumber(amount, 0, maximum) ?? 0) + by)))
     update()
   }
+  // The parts of a dish are changed together, see dishView.
+  const shares = entry.estimated && !entry.dish && shareButtons(share, (chosen) => {
+    amount.value = toInput(Math.min(maximum, ((readNumber(amount, 0, maximum) || entry.amount) / share) * chosen))
+    share = chosen
+    update()
+  }).element
   update()
   return {
     element: h('main', {}, header(entry.name, back), entry.estimated && h('p', { className: 'muted' }, 'Geschätzt. Menge falsch? Hier ändern.'),
@@ -53,6 +61,7 @@ export async function entryView(id: string): Promise<View> {
           h('button', { type: 'button', className: 'round', 'aria-label': 'Weniger', onclick: () => step(-1) }, icon('minus')),
           h('label', {}, amount, h('span', {}, unit === 'portion' ? 'Portionen' : unit)),
           h('button', { type: 'button', className: 'round', 'aria-label': 'Mehr', onclick: () => step(1) }, icon('plus'))),
+        shares,
         isWater(entry) && h('p', { className: 'counts-as-water' }, icon('drop'), 'Zählt als Wasser'),
         caffeine,
         !entry.dish && choice('Mahlzeit', MEALS.map((key) => [key, MEAL_LABELS[key]]), meal, (value) => { meal = value }),
