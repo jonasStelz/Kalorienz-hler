@@ -9,6 +9,7 @@ import { checkFast, fastingState, formatDuration, HOUR, type Fast } from '../src
 import { computeGoals, NO_GOALS, type Profile } from '../src/core/goals'
 import { findIssues, type Nutrients } from '../src/core/nutrition'
 import { search, spellings } from '../src/core/search'
+import { SYNONYMS } from '../src/core/synonyms'
 import { axis, goalFor, series } from '../src/core/stats'
 import { addUp, perPortion, scale } from '../src/core/totals'
 import { emptyDay } from '../src/data/days'
@@ -179,6 +180,25 @@ describe('built-in foods', () => {
     expect(first('x')).toEqual([])
     expect(first('qqqq')).toEqual([])
   })
+})
+
+describe('Austrian food names', () => {
+  const rows = JSON.parse(readFileSync('public/bls.json', 'utf8')) as [string, string][]
+  const items = rows.map(([, name]) => ({ name, names: spellings(name) }))
+  const best = (query: string) => search(items, (item) => item.names, query, 1)[0]?.name
+  it('puts the plain food first', () => {
+    for (const [query, wanted] of [['Semmel', 'Weizenbrötchen'], ['halbe Semmel', 'Weizenbrötchen'], ['Marmelade', 'Konfitüre extra'], ['Marillenmarmelade', 'Konfitüre extra'], ['Faschiertes', 'Rind Hackfleisch, roh'],
+      ['Faschierte Laibchen', 'Frikadellen gebraten'], ['Karfiol', 'Blumenkohl roh'], ['Fisolen', 'Bohne grün, roh'], ['Rotkraut', 'Rotkohl roh'], ['Topfenstrudel', 'Quarkstrudel (Strudelteig)'], ['Zwetschkenknödel', 'Zwetschgenknödel mit Zucker und Zimt'],
+      ['Eierspeis', 'Rührei gebraten'], ['Staubzucker', 'Puderzucker'], ['Semmelknödel', 'Semmelknödel roh']] as const)
+      expect(best(query), query).toBe(wanted)
+    expect(best('Erdäpfelpüree')).toContain('Kartoffelpüree')
+    expect(best('Schweinsschnitzel')).toContain('Schweineschnitzel')
+  })
+  it('only names foods that are in the table', () => {
+    const missing = SYNONYMS.flatMap(([, table]) => table.split('; ')).filter((target) => best(target) === undefined)
+    expect(missing).toEqual([])
+  })
+  it('helps while a word is still being typed', () => { expect(best('Paradei')).toBe('Tomate roh') })
 })
 
 describe('caffeine', () => {

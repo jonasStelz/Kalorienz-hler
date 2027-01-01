@@ -183,6 +183,7 @@ form > .primary { width: 100%; margin-top: 12px; }
 .tile-row { display: flex; gap: 10px; margin: 12px 0; }
 .tile { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 92px; padding: 12px 4px; border-radius: 20px; font-size: .88rem; line-height: 1.2; }
 .tile > span { display: grid; }
+@media (max-width: 359px) { .tile-row { gap: 6px; } .tile { font-size: .76rem; } }
 .tile strong { font-size: 1.25rem; line-height: 1; }
 .tile.strong { background: var(--night); color: #fff; }
 .tile.strong .icon { width: 28px; height: 28px; color: var(--mint); }
@@ -388,6 +389,9 @@ figure { margin: 12px 0; }
 .licenses { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; }
 .meal-photo { display: block; max-width: 100%; max-height: 40vh; margin: 0 auto; border-radius: 22px; }
 .photo-stage { position: relative; width: fit-content; margin: 0 auto; border-radius: 22px; overflow: hidden; }
+.text-stage { width: auto; }
+.meal-text { display: block; min-height: 112px; padding: 14px 16px; border-radius: 22px; font: inherit; font-size: 1.1rem; resize: none; }
+.meal-words { margin: 4px 4px 12px; font-size: 1.1rem; overflow-wrap: anywhere; }
 .photo-stage.busy::after { content: ''; position: absolute; left: 6%; right: 6%; top: 50%; height: 3px; border-radius: 2px; background: var(--signal); box-shadow: 0 0 18px 5px var(--signal); }
 
 /* Camera and photos */

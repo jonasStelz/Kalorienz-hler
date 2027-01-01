@@ -18,7 +18,7 @@ export function hideToast(): void {
   current = null
 }
 
-/** Says that corrected estimates help with the next photo, and lets the person refuse that. */
+/** Says that corrected estimates help with the next one, and lets the person refuse that. */
 export function showLearned(ids: string[]): void {
-  if (ids.length > 0) showToast('Fürs nächste Foto gemerkt', 'Nicht merken', () => void forgetCorrections(ids))
+  if (ids.length > 0) showToast('Fürs nächste Mal gemerkt', 'Nicht merken', () => void forgetCorrections(ids))
 }
