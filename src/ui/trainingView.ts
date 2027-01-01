@@ -7,6 +7,7 @@ import { db, newId } from '../data/db'
 import { getPlan, progress, startWorkout, trainingState } from '../data/training'
 import { chart } from './chart'
 import { button, choice, confirmButton, field, formatNumber, h, iconButton, numberInput, onLayout, readNumber } from './dom'
+import { holdToDrag } from './drag'
 import { bodyIcon, icon, ring, sportIcon } from './icons'
 import { header } from './labels'
 import { back, backTo, closeSheet, depth, open, openSheet, refresh, type View } from './router'
@@ -37,17 +38,11 @@ async function planView(main: boolean): Promise<View> {
     running ? iconButton('play', 'Weiter', () => open(() => workoutView(running.id)), 'primary')
       : next && iconButton('play', next.date > today ? 'Jetzt schon starten' : 'Start', () => void startSession(next, state), 'primary'))
 
-  const days = h('ul', { className: 'card week-plan' }, ...DAYS.map((day) => h('li', { className: day === weekdayOf(today) ? 'today' : '' },
-    h('span', { className: 'week-day' }, weekdayName(day)),
-    h('div', { className: 'chips' }, ...plan.slots.filter((slot) => slot.day === day).map((slot) => {
-      const finished = week.some((session) => session.day === day && session.key === slot.key && session.done)
-      return h('button', { type: 'button', className: `with-icon session${finished ? ' done' : ''}`, 'aria-label': `${nameOf(plan, slot.key)}, ${weekdayName(day, 'long')}${finished ? ', erledigt' : ''}, verschieben`, onclick: () => openMoveSheet(plan, slot) },
-        finished ? icon('check') : sportIcon(slot.key), nameOf(plan, slot.key))
-    })))))
+  const days = weekPlan(plan, (next) => void db.plans.put(next).then(refresh), weekdayOf(today), (slot) => week.some((session) => session.day === slot.day && session.key === slot.key && session.done))
 
   const strength = plan.sports.some((sport) => sport.key === STRENGTH)
   return { element: h('main', {}, header(main ? 'Training' : 'Fitnessplan', main ? undefined : back), hero,
-    h('h2', { className: 'group' }, 'Woche'), days,
+    weekHead(), days,
     strength && h('h2', { className: 'group' }, 'Krafttraining'),
     strength && h('ul', { className: 'products card' }, ...plan.routines.map((routine) => h('li', {},
       h('button', { type: 'button', onclick: () => open(() => routineView(routine.id)) }, h('span', {}, routine.name, h('small', {}, `${routine.items.length} Übungen`)), icon('next'))))),
@@ -57,16 +52,33 @@ async function planView(main: boolean): Promise<View> {
       confirmButton('Plan löschen', 'Wirklich löschen?', () => void db.plans.delete('current').then(main ? refresh : back)))) }
 }
 
-function openMoveSheet(plan: Plan, slot: Slot): void {
-  openSheet(`${nameOf(plan, slot.key)} verschieben`, h('div', { className: 'day-toggles' }, ...DAYS.map((day) => {
-    const taken = day !== slot.day && plan.slots.some((item) => item.day === day && item.key === slot.key)
-    return h('button', { type: 'button', disabled: taken, 'aria-pressed': String(day === slot.day), 'aria-label': weekdayName(day, 'long'),
-      onclick: () => void db.plans.put(moveSlot(plan, slot, day)).then(() => closeSheet(refresh)) }, weekdayName(day))
-  })))
+const weekHead = () => h('div', { className: 'week-head' }, h('h2', { className: 'group' }, 'Woche'), h('p', { className: 'muted' }, 'Halten und ziehen'))
+const canMove = (plan: Plan, slot: Slot, day: number) => day === slot.day || !plan.slots.some((item) => item.day === day && item.key === slot.key)
+
+/** The sports of the week. Hold one and drag it to another day, or tap it to choose the day. */
+function weekPlan(plan: Plan, onChange: (plan: Plan) => void, today?: number, isDone: (slot: Slot) => boolean = () => false): HTMLElement {
+  const list = h('ul', { className: 'card week-plan' })
+  const move = (slot: Slot, day: number) => { if (day !== slot.day) onChange(moveSlot(plan, slot, day)) }
+  const chip = (slot: Slot) => {
+    const done = isDone(slot)
+    const element = h('button', { type: 'button', className: `with-icon session${done ? ' done' : ''}`, 'aria-label': `${nameOf(plan, slot.key)}, ${weekdayName(slot.day, 'long')}${done ? ', erledigt' : ''}, verschieben`, onclick: () => openMoveSheet(plan, slot, (day) => move(slot, day)) },
+      done ? icon('check') : sportIcon(slot.key), nameOf(plan, slot.key), icon('grip'))
+    holdToDrag(element, () => [...list.children] as HTMLElement[], (row) => canMove(plan, slot, DAYS[row]!), (row) => move(slot, DAYS[row]!))
+    return element
+  }
+  list.append(...DAYS.map((day) => h('li', { className: day === today ? 'today' : '' }, h('span', { className: 'week-day' }, weekdayName(day)),
+    h('div', { className: 'chips' }, ...plan.slots.filter((slot) => slot.day === day).map(chip)))))
+  return list
+}
+
+function openMoveSheet(plan: Plan, slot: Slot, onDay: (day: number) => void): void {
+  openSheet(`${nameOf(plan, slot.key)} verschieben`, h('div', { className: 'day-toggles' }, ...DAYS.map((day) =>
+    h('button', { type: 'button', disabled: !canMove(plan, slot, day), 'aria-pressed': String(day === slot.day), 'aria-label': weekdayName(day, 'long'),
+      onclick: () => closeSheet(() => onDay(day)) }, weekdayName(day)))))
 }
 
 /** Answers on the way to the preview, so going back from there does not lose them. */
-let draft: { input: PlanInput; known: Map<string, string> } | null = null
+let draft: { input: PlanInput; known: Map<string, string>; /** The preview after days were changed there. */ moved?: Plan } | null = null
 
 /** Sports, equipment, goal and days. With a plan it changes that one. */
 async function setupView(main = false): Promise<View> {
@@ -93,8 +105,9 @@ async function setupView(main = false): Promise<View> {
   const toggles = h('div', { className: 'day-toggles' })
   const preview = button('Plan ansehen', () => {
     const input = { sports: [...sports.values()], equipment: ALL_EQUIPMENT.filter((item) => equipment.has(item)), goal, days: [...days] }
-    draft = { input, known }
-    open(() => previewView(buildPlan(input, old), target))
+    draft = { input, known, ...(resumed?.moved && { moved: resumed.moved }) }
+    const shown = { plan: buildPlan(input, resumed?.moved ?? old) }
+    open(() => previewView(shown, target))
   }, 'primary')
 
   const toggle = (key: string, name: string) => {
@@ -147,15 +160,20 @@ function openOwnSport(onName: (name: string) => void): void {
   } }, name, h('button', { type: 'submit', className: 'primary' }, 'Hinzufügen')))
 }
 
-/** Shows the new week before anything is stored. */
-const previewView = (plan: Plan, target: number): View => ({
-  element: h('main', {}, header('Dein Plan', back),
-    h('ul', { className: 'card week-plan' }, ...DAYS.map((day) => h('li', {}, h('span', { className: 'week-day' }, weekdayName(day)),
-      h('div', { className: 'chips' }, ...plan.slots.filter((slot) => slot.day === day).map((slot) => h('span', { className: 'with-icon session' }, sportIcon(slot.key), nameOf(plan, slot.key))))))),
+/** Shows the new week before anything is stored. Days can already be changed here. */
+const previewView = (shown: { plan: Plan }, target: number): View => {
+  const { plan } = shown
+  const change = (next: Plan) => {
+    shown.plan = next
+    if (draft) draft = { ...draft, input: { ...draft.input, days: next.days }, moved: next }
+    refresh()
+  }
+  return { element: h('main', {}, header('Dein Plan', back),
+    weekHead(), weekPlan(plan, change),
     ...(plan.sports.some((sport) => sport.key === STRENGTH) ? plan.routines : []).map((routine) => h('section', { className: 'card' }, h('h2', {}, routine.name),
       h('ul', { className: 'exercise-list' }, ...routine.items.map((item) => h('li', {}, bodyIcon(item.group), h('span', {}, item.name), h('small', {}, schemeText(item))))))),
-    h('div', { className: 'dock' }, button('Übernehmen', () => void db.plans.put(plan).then(() => { draft = null; backTo(target) }), 'primary'))),
-})
+    h('div', { className: 'dock' }, button('Übernehmen', () => void db.plans.put(plan).then(() => { draft = null; backTo(target) }), 'primary'))) }
+}
 
 const saveRoutine = async (id: string, change: (routine: Routine) => Routine) => {
   await db.transaction('rw', db.plans, async () => {
