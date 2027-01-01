@@ -389,8 +389,11 @@ figure { margin: 12px 0; }
 .licenses { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; }
 .meal-photo { display: block; max-width: 100%; max-height: 40vh; margin: 0 auto; border-radius: 22px; }
 .photo-stage { position: relative; width: fit-content; margin: 0 auto; border-radius: 22px; overflow: hidden; }
-.text-stage { width: auto; }
 .meal-text { display: block; min-height: 112px; padding: 14px 16px; border-radius: 22px; font: inherit; font-size: 1.1rem; resize: none; }
+.hopping { display: none; min-height: 112px; padding: 15px 17px; border-radius: 22px; background: var(--soft); font-size: 1.1rem; overflow-wrap: anywhere; }
+.hopping span { display: inline-block; max-width: 100%; }
+.text-stage.busy .hopping { display: block; }
+.text-stage.busy .meal-text { display: none; }
 .meal-words { margin: 4px 4px 12px; font-size: 1.1rem; overflow-wrap: anywhere; }
 .photo-stage.busy::after { content: ''; position: absolute; left: 6%; right: 6%; top: 50%; height: 3px; border-radius: 2px; background: var(--signal); box-shadow: 0 0 18px 5px var(--signal); }
 
@@ -458,6 +461,7 @@ figure { margin: 12px 0; }
   .sheet { animation: up .34s cubic-bezier(.2, .9, .25, 1); }
   .sheet::backdrop { animation: fade .25s; }
   .toast { animation: rise .3s cubic-bezier(.2, .9, .25, 1); }
+  .hopping span { animation: hop 1.7s ease-in-out infinite backwards; }
   .scan-frame::after, .photo-stage.busy::after { animation: sweep 2.2s ease-in-out infinite alternate; }
   .tab-add:active span { transform: rotate(90deg); }
   .tab-add span { transition: transform .25s; }
@@ -483,6 +487,7 @@ figure { margin: 12px 0; }
 @keyframes fill { from { background-size: 100% 0; } }
 @keyframes up { from { transform: translateY(100%); } }
 @keyframes pop { 40% { transform: scale(1.35); } }
+@keyframes hop { 0%, 36%, 100% { transform: none; color: var(--muted); } 16% { transform: translateY(-7px); color: var(--accent); } }
 @keyframes sweep { from { top: 15%; } to { top: 85%; } }
 @keyframes from-right { from { transform: translateX(28%); opacity: 0; } }
 @keyframes to-left { to { transform: translateX(-12%); opacity: 0; } }
