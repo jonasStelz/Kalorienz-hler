@@ -21,6 +21,18 @@ it('sends corrections along', async () => {
   await estimateMeal({ jpeg: '' }, 'k', [{ guess: { name: 'Spaghetti', grams: 280, kcal: 150 }, actual: { name: 'Spaghetti', grams: 350, kcal: 150 } }])
   expect(JSON.parse(fetchMock.mock.calls[0]![1].body).contents[0].parts[1].text).toContain('- Spaghetti, 280 → 350 g\n')
 })
+it('sends a note along with the photo, and says nothing about one without it', async () => {
+  fetchMock.mockImplementation(async () => answer('{"items":[{"name":"a","grams":1}]}'))
+  await estimateMeal({ jpeg: 'QUJD', note: 'mit "Butter",\nhalbe Portion' }, 'k')
+  await estimateMeal({ jpeg: 'QUJD', note: '' }, 'k')
+  const [withNote, without] = fetchMock.mock.calls.map((call) => JSON.parse(call[1].body).contents[0].parts)
+  expect(withNote).toHaveLength(3)
+  expect(withNote[0].inlineData.data).toBe('QUJD')
+  expect(withNote[1].text).toContain('dazugeschrieben')
+  expect(withNote[2]).toEqual({ text: 'Text der Person: "mit \\"Butter\\",\\nhalbe Portion"' })
+  expect(without).toHaveLength(2)
+  expect(without[1].text).not.toContain('dazugeschrieben')
+})
 it('sends a description as data, without a photo', async () => {
   fetchMock.mockResolvedValueOnce(answer('{"dish":"Halbe Semmel mit Butter","items":[{"name":"Semmel","grams":30,"kcal":84},{"name":"Butter","grams":10,"kcal":75}]}'))
   expect(await estimateMeal({ text: 'halbe Semmel\nmit "Butter"' }, 'k', [{ guess: { name: 'Butter', grams: 5, kcal: 750 }, actual: { name: 'Butter', grams: 10, kcal: 750 } }])).toMatchObject({ dish: 'Halbe Semmel mit Butter', items: [{ name: 'Semmel', grams: 30 }, { name: 'Butter' }] })

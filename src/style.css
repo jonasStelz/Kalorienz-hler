@@ -396,6 +396,9 @@ figure { margin: 12px 0; }
 .text-stage.busy .hopping { display: block; }
 .text-stage.busy .meal-text { display: none; }
 .meal-words { margin: 4px 4px 12px; font-size: 1.1rem; overflow-wrap: anywhere; }
+.photo-note { min-height: 78px; margin-top: 14px; }
+.photo-stage.busy + .photo-note { opacity: .6; pointer-events: none; }
+.meal-photo + .meal-words { margin-top: 12px; }
 .photo-stage.busy::after { content: ''; position: absolute; left: 6%; right: 6%; top: 50%; height: 3px; border-radius: 2px; background: var(--signal); box-shadow: 0 0 18px 5px var(--signal); }
 
 /* Camera and photos */

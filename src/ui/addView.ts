@@ -111,7 +111,7 @@ export async function addView(target: Target): Promise<View> {
       h('form', { className: 'search', role: 'search', noValidate: true, onsubmit: (event: Event) => { event.preventDefault(); void find(); query.blur() } }, icon('search'), query),
       h('div', { className: 'tile-row' },
         h('button', { type: 'button', className: 'tile strong', onclick: () => openScanner(target) }, h('span', {}, icon('barcode')), 'Strichcode'),
-        target.kind === 'diary' && h('button', { type: 'button', className: 'tile strong', onclick: () => open(() => mealPhotoView(target)) }, h('span', {}, icon('camera')), 'Foto'),
+        target.kind === 'diary' && h('button', { type: 'button', className: 'tile strong', onclick: () => { const draft = { text: '', photo: null }; open(() => mealPhotoView(target, draft)) } }, h('span', {}, icon('camera')), 'Foto'),
         target.kind === 'diary' && h('button', { type: 'button', className: 'tile strong', onclick: () => describe('') }, h('span', {}, icon('speech')), 'Text'),
         h('button', { type: 'button', className: 'tile strong', onclick: () => openNewFood('', target) }, h('span', {}, icon('pencil')), 'Neu')),
       results),
