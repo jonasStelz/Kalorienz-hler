@@ -24,7 +24,7 @@ export function openAddSheet(day: Day): void {
     h('div', { className: 'tile-row' },
       tile('barcode', 'Strichcode', () => openScanner(target()), 'strong'),
       tile('search', 'Suchen', () => { const next = target(); open(() => addView(next)) }, 'strong'),
-      tile('camera', 'Foto', () => { const next = target(); open(() => mealPhotoView(next)) }, 'strong'),
+      tile('camera', 'Foto', () => { const next = target(); const draft = { text: '', photo: null }; open(() => mealPhotoView(next, draft)) }, 'strong'),
       tile('speech', 'Text', () => { const next = target(); const draft = { text: '' }; open(() => mealTextView(next, draft)) }, 'strong')),
     h('div', { className: 'tile-row' },
       tile('drop', 'Wasser', () => openWaterSheet(day), 'water'),

@@ -52,7 +52,7 @@ export function estimator(key: string, hint: string, stage: HTMLElement, onDone:
       .catch((error: unknown) => ({ failure: 'answer' as const, detail: String(error) }))
       .finally(() => clearInterval(clock))
     const seconds = ((performance.now() - startedAt) / 1000).toFixed(1)
-    const kind = 'jpeg' in meal ? 'Essensfoto' : 'Essenstext'
+    const kind = 'text' in meal ? 'Essenstext' : meal.note ? 'Essensfoto mit Text' : 'Essensfoto'
     void log('items' in result ? `${kind}: ${result.items.length} Speisen in ${seconds} s, ${result.model}` : `${kind}: ${result.failure} nach ${seconds} s ${result.detail}`)
     if (current !== request) return
     rest()

@@ -17,15 +17,21 @@ const hoppingWords = (text: string) => text.split(/\s+/).flatMap((word, index) =
 /** The words stay when the person comes back from the estimate to change them. */
 export interface MealText { text: string; /** Estimate at once, without another tap. */ start?: boolean }
 
+/** A field for the person's own words. Enter estimates. */
+export const wordsField = (draft: { text: string }, props: Record<string, unknown>, onChange: () => void, onEnter: () => void): HTMLTextAreaElement => {
+  const field = h('textarea', {
+    maxLength: MAX_LENGTH, value: draft.text, enterKeyHint: 'go', ...props,
+    oninput: () => { draft.text = field.value; onChange() },
+    onkeydown: (event: KeyboardEvent) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); onEnter() } },
+  })
+  return field
+}
+
 /** Has a meal estimated from a description such as "halbe Semmel mit Butter und Marmelade". */
 export function mealTextView(target: DiaryTarget, draft: MealText = { text: '' }): View {
   const key = getKey()
   if (!key) return keyView(() => replace(() => mealTextView(target, draft)))
-  const text = h('textarea', {
-    className: 'meal-text', rows: 3, maxLength: MAX_LENGTH, value: draft.text, placeholder: 'z. B. Nudeln mit Tomatensoße', 'aria-label': 'Was hast du gegessen?', enterKeyHint: 'go', 'data-focus': draft.text === '',
-    oninput: () => { draft.text = text.value; update() },
-    onkeydown: (event: KeyboardEvent) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); estimate() } },
-  })
+  const text = wordsField(draft, { className: 'meal-text', rows: 3, placeholder: 'z. B. Nudeln mit Tomatensoße', 'aria-label': 'Was hast du gegessen?', 'data-focus': draft.text === '' }, () => update(), () => estimate())
   const words = h('div', { className: 'hopping', 'aria-hidden': 'true' })
   const stage = h('div', { className: 'text-stage' }, text, words)
   const { status, cancel, retry, run, stop } = estimator(key, '', stage, (items, dish) => open(() => estimateView(h('p', { className: 'meal-words' }, `„${draft.text.trim()}“`), items, dish, target)))
